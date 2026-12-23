@@ -142,7 +142,7 @@ def _artifact_level(count: int) -> int:
 
 def assess(facts: PathFacts, claims: Mapping[str, Claim]) -> Assessment:
     dimensions: list[Dimension] = []
-    weak = 0
+    weak: list[Dimension] = []
 
     def backing(ids: Iterable[str]) -> list[str]:
         return [i for i in ids if i in claims and claims[i].status in _COUNTS]
@@ -159,20 +159,20 @@ def assess(facts: PathFacts, claims: Mapping[str, Claim]) -> Assessment:
             dimensions.append(_unknown(rule.key, rule.label, rule.weight, reason))
             continue
         level, reason = rule.levels[fact.value]
-        weak += fact.implied or not any(claims[i].strong for i in cited)
-        dimensions.append(
-            Dimension(
-                key=rule.key,
-                label=rule.label,
-                weight=rule.weight,
-                level=level,
-                value=str(fact.value),
-                points=rule.weight * level / MAX_LEVEL,
-                reason=f"{reason} Implied by the sources, not stated." if fact.implied else reason,
-                implied=fact.implied,
-                claim_ids=cited,
-            )
+        dimension = Dimension(
+            key=rule.key,
+            label=rule.label,
+            weight=rule.weight,
+            level=level,
+            value=str(fact.value),
+            points=rule.weight * level / MAX_LEVEL,
+            reason=f"{reason} Implied by the sources, not stated." if fact.implied else reason,
+            implied=fact.implied,
+            claim_ids=cited,
         )
+        dimensions.append(dimension)
+        if fact.implied or not any(claims[i].strong for i in cited):
+            weak.append(dimension)
 
     artifacts = facts.review_artifacts
     cited = backing(artifacts.claim_ids)
@@ -183,7 +183,8 @@ def assess(facts: PathFacts, claims: Mapping[str, Claim]) -> Assessment:
         count = len(set(artifacts.items))
         noun = "item" if count == 1 else "items"
         dimensions.append(_artifacts(count, f"{count} {noun} to prepare for the reviewer.", cited))
-        weak += not any(claims[i].strong for i in cited)
+        if not any(claims[i].strong for i in cited):
+            weak.append(dimensions[-1])
     else:
         dimensions.append(
             _unknown(
@@ -199,7 +200,7 @@ def assess(facts: PathFacts, claims: Mapping[str, Claim]) -> Assessment:
     low = sum(d.points for d in known)
     high = low + sum(d.weight for d in unknown)
     score_low, score_high = round(100 * low / TOTAL_WEIGHT), round(100 * high / TOTAL_WEIGHT)
-    confidence, why = _confidence(len(known), len(dimensions), weak, unknown)
+    confidence, why = _confidence(weak, unknown)
     return Assessment(
         score_low=score_low,
         score_high=score_high,
@@ -232,21 +233,30 @@ def _artifacts(count: int, reason: str, claim_ids: list[str]) -> Dimension:
 
 
 def _confidence(
-    known: int, total: int, weak: int, unknown: list[Dimension]
+    weak: list[Dimension], unknown: list[Dimension]
 ) -> tuple[Literal["high", "medium", "low"], str]:
-    missing = ", ".join(d.label.lower() for d in unknown)
-    if known == total and weak == 0:
-        return "high", "Every factor is backed by a verified claim or a direct observation."
-    if known >= total - 2 and weak <= 2:
-        parts = []
-        if missing:
-            parts.append(f"not established: {missing}")
-        if weak:
-            verb = "rests" if weak == 1 else "rest"
-            parts.append(f"{weak} {verb} on something implied or reported")
-        return "medium", f"{known} of {total} factors known; " + "; ".join(parts) + "."
-    detail = f"; not established: {missing}" if missing else ""
-    return "low", f"Only {known} of {total} factors known{detail}."
+    """Judged by points at stake, so one unknown minor factor does not sink a solid score."""
+
+    def names(items: list[Dimension]) -> str:
+        return ", ".join(d.label.lower() for d in items)
+
+    at_stake = sum(d.weight for d in unknown)
+    soft = sum(d.weight for d in weak)
+    parts = []
+    if unknown:
+        parts.append(f"Not established: {names(unknown)}.")
+    if weak:
+        parts.append(f"Implied or reported rather than stated: {names(weak)}.")
+    if not parts:
+        return "high", "Every factor is stated by the provider or was observed directly."
+    level: Literal["high", "medium", "low"]
+    if at_stake > 20:
+        level = "low"
+    elif at_stake == 0 and soft <= 15:
+        level = "high"
+    else:
+        level = "medium"
+    return level, " ".join(parts)
 
 
 def build_timeline(steps: Iterable[Step]) -> Timeline:
@@ -257,11 +267,12 @@ def build_timeline(steps: Iterable[Step]) -> Timeline:
     wait_low = sum(w.min_days or 0 for _, w in waits)
     wait_high = sum(w.max_days or 0 for _, w in waits)
     unknown = [w.label for _, w in waits if w.basis is WaitBasis.UNKNOWN]
-    bases = {w.basis for _, w in waits}
+    # What the known part rests on. `open_ended` already says that some of it is unknown.
+    bases = {w.basis for _, w in waits} - {WaitBasis.UNKNOWN}
     basis: Literal["none", "documented", "first_hand", "mixed", "unknown"]
     if not waits:
         basis = "none"
-    elif bases == {WaitBasis.UNKNOWN}:
+    elif not bases:
         basis = "unknown"
     elif bases == {WaitBasis.DOCUMENTED}:
         basis = "documented"

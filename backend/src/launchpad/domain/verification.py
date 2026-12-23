@@ -171,6 +171,38 @@ def apply_verdict(
     return claim.model_copy(update={"status": reported or read, "checks": checks})
 
 
+def narrow(
+    claim: Claim, statement: str, quote: str, reason: str, texts: Mapping[str, str]
+) -> Claim | None:
+    """Replace an overstated claim with the checker's exact wording, if that wording holds up.
+
+    The checker proposes what the source does say. It gets no free pass: the words it quotes for a
+    dropped condition must be on the page, and every duration must appear in a quote. Returns None
+    when it does not hold up, and the claim then stays an inference.
+    """
+    statement = statement.strip()
+    if len(statement) < 10:
+        return None
+    citations = list(claim.citations)
+    if quote.strip():
+        source_id = citations[0].source_id
+        found = locate(quote, texts.get(source_id, ""))
+        if found.match is QuoteMatch.NOT_FOUND:
+            return None
+        if all(found.text not in c.quote for c in citations):
+            citations.append(Citation(source_id=source_id, quote=found.text, match=found.match))
+    candidate = check_numbers(
+        claim.model_copy(update={"statement": statement, "citations": citations, "checks": []})
+    )
+    if candidate.status is ClaimStatus.REJECTED:
+        return None
+    status = ClaimStatus.REPORTED if claim.status is ClaimStatus.REPORTED else ClaimStatus.VERIFIED
+    checks = [c for c in claim.checks if c.gate != "figures_in_quote"] + candidate.checks
+    note = f"reworded to what the source says. First version: {claim.statement} ({reason})"
+    checks.append(Check(gate="independent_reading", passed=True, detail=note))
+    return candidate.model_copy(update={"status": status, "checks": checks})
+
+
 def canonical_endpoint(value: str) -> str:
     parts = urlsplit(value.strip())
     return f"{parts.scheme.lower()}://{(parts.hostname or '').lower()}{parts.path.rstrip('/')}"

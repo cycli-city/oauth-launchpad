@@ -1,0 +1,83 @@
+{
+  "on": "2026-12-23",
+  "corrections": [
+    {
+      "what": "The agents found no usable figure for how long App Review takes beyond Meta's \"within a week\" and scattered forum posts.",
+      "fix": "A first-hand account of three submissions was added. It is shown as one team's experience, next to Meta's own statement."
+    },
+    {
+      "what": "The agents missed that permissions depend on each other, which cost that team a whole review round.",
+      "fix": "Checking dependencies is now a step before submission, and a blocker of its own."
+    },
+    {
+      "what": "The app was marked as offering OAuth only partly, because only professional accounts can connect.",
+      "fix": "Any developer can register, so it is now marked as offering OAuth; the account requirement is in the steps and blockers."
+    }
+  ],
+  "probe_again": true,
+  "aliases": [
+    "instagram",
+    "instagram api",
+    "instagram graph api",
+    "meta",
+    "facebook",
+    "messenger"
+  ],
+  "first_hand": [
+    {
+      "title": "An integration team's account of taking a WhatsApp, Instagram and Messenger app through Meta review in 2026",
+      "on": "2026-12-23",
+      "claims": [
+        {
+          "topic": "review_duration",
+          "statement": "One team waited 15 to 20 days for each App Review decision, so every rejected round cost it about three weeks.",
+          "account": "Each review took 15 to 20 days to come back, so every round you have to redo costs about three weeks."
+        },
+        {
+          "topic": "review_duration",
+          "statement": "One team needed three App Review submissions over two to three months to get every permission it used.",
+          "account": "App Review took about two to three months, with three submissions, before we had every permission."
+        },
+        {
+          "topic": "rejection_reason",
+          "statement": "One team's first App Review submission was rejected because its screencasts were not sufficient; one of them did not show the login step at all.",
+          "account": "First submission: rejected. Meta said the screencasts were not sufficient. One of them did not show the login (OAuth) step at all. The fix was new recordings showing each flow end to end, login included."
+        },
+        {
+          "topic": "rejection_reason",
+          "statement": "One team was approved for 8 permissions it could not fully use, because they depended on 6 others it had not requested, and it had to submit again.",
+          "account": "Second submission: approved for 8 permissions. But those 8 depended on some Instagram and Facebook Page permissions we had not asked for, so we could not fully use them yet. Third submission: the 6 missing permissions, approved."
+        },
+        {
+          "topic": "review_duration",
+          "statement": "One team's third submission went in on 21 September 2026 and was approved on 10 October 2026.",
+          "account": "Third submission: submitted 21 September 2026, approved 10 October 2026."
+        },
+        {
+          "topic": "business_verification",
+          "statement": "One team completed Business Verification in 4 to 6 hours.",
+          "account": "Business verification took 4 to 6 hours."
+        },
+        {
+          "topic": "business_verification",
+          "statement": "One team was approved as a Tech Provider in 2 days.",
+          "account": "Tech Provider: approved in 2 days."
+        },
+        {
+          "topic": "review_process",
+          "statement": "One team recommends putting a working test login for reviewers in the submission notes and showing login and permission screens in every screencast.",
+          "account": "Show the full flow in every screencast, including the login and permission screens. Put a working test login for the reviewers in the submission notes."
+        },
+        {
+          "topic": "webhooks",
+          "statement": "One team using Facebook Login found that without pages_manage_metadata, accounts looked connected but Instagram and Messenger messages never arrived, because the webhook subscription failed silently.",
+          "account": "Without pages_manage_metadata, the Page webhook subscription failed with a permission error, silently, so Instagram and Messenger messages were never delivered even though the account looked connected."
+        }
+      ]
+    }
+  ],
+  "brief": "Keep the two paths, outside customers (default) and only accounts you own or manage.\nOn the outside customers path, attach a first_hand wait of 15 to 20 days to the App Review submission, citing the claim that states it, and say in that step's detail that Meta itself says to expect a decision within a week. Attach a first_hand wait to Business Verification: from 4 to 6 hours for one team up to more than 22 business days for another developer, so 0.17 to 30.8 days, citing both claims.\nAdd a step before submission, kind justify_scopes, to work out which other permissions each requested permission depends on and ask for all of them in the same submission. Add blockers for a screencast that leaves out the login, for approved permissions that do not work because a dependency was not requested, and for messages that never arrive.\nIn the verdict, give the honest range: Meta's own figure, and one team's three rounds over two to three months. Always say whose experience it is.",
+  "profile": {
+    "oauth_support": "yes"
+  }
+}

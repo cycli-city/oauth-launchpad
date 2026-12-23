@@ -86,7 +86,7 @@ export function GuideView({ data, pathKey }: { data: GuideResponse; pathKey: str
           </div>
           <p className="mt-5 text-sm text-ink-3">
             Researched {date(made.generated_at)}
-            {made.origin === "curated" ? " and reviewed by a person" : " by agents, not reviewed"}.{" "}
+            {made.origin === "curated" ? " by agents, then reviewed and corrected" : " by agents, not reviewed"}.{" "}
             <a href="#evidence" className="link">
               {trusted} of {guide.claims.filter((c) => c.status !== "rejected").length} claims
             </a>{" "}
@@ -524,7 +524,7 @@ function StepRow({
           <p>
             <span className="font-medium">Then wait: {step.wait.label}.</span>{" "}
             {waited
-              ? `${waited}${step.wait.basis === "first_hand" ? ", from one team's experience" : ""}.`
+              ? `${waited}${step.wait.basis === "first_hand" ? ", as reported by developers" : ""}.`
               : "The provider publishes no time."}
             <Cite ids={step.wait.claim_ids} />
           </p>

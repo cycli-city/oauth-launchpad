@@ -51,12 +51,16 @@ async def publish(session: AsyncSession, guide: Guide, run_id: uuid.UUID | None 
         insert(Provider)
         .values(
             id=uuid.uuid4(),
+            slug=profile.slug,
             domain=profile.domain,
             name=profile.name,
             category=profile.category,
             aliases=profile.aliases,
         )
-        .on_conflict_do_update(index_elements=[Provider.domain], set_={"name": profile.name})
+        .on_conflict_do_update(
+            index_elements=[Provider.slug],
+            set_={"name": profile.name, "domain": profile.domain, "aliases": profile.aliases},
+        )
         .returning(Provider.id)
     )
     origin = guide.provenance.origin
@@ -86,6 +90,7 @@ async def publish(session: AsyncSession, guide: Guide, run_id: uuid.UUID | None 
         if current == digest:
             return slug
     row.current_version += 1
+    row.origin = origin
     row.card = card_for(guide)
     row.score_low, row.score_high = assessment.score_low, assessment.score_high
     session.add(
@@ -104,10 +109,15 @@ async def publish(session: AsyncSession, guide: Guide, run_id: uuid.UUID | None 
 async def _slug_for(
     session: AsyncSession, wanted: str, provider_id: uuid.UUID | None, origin: Origin
 ) -> str:
-    """A live run must never replace a curated guide or another provider's guide."""
+    """The address a guide lives at.
+
+    A reviewed guide takes over the link of the live one it replaces, so shared links improve. The
+    other way round, a live run gets its own address and never replaces a reviewed guide.
+    """
     for candidate in (wanted, f"{wanted}-live", *(f"{wanted}-{n}" for n in range(2, 50))):
         row = await session.scalar(select(GuideRow).where(GuideRow.slug == candidate))
-        if row is None or (row.provider_id == provider_id and row.origin == origin):
+        same = row is not None and row.provider_id == provider_id
+        if row is None or (same and (row.origin == origin or origin is Origin.CURATED)):
             return candidate
     return f"{wanted}-{uuid.uuid4().hex[:8]}"
 

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import { StatusLabel } from "@/components/evidence";
 import { Problem } from "@/components/problem";
+import { ScrollArea } from "@/components/scroll-area";
 import { api, ApiError } from "@/lib/api";
 import { ACTORS, effort, STATUS, words } from "@/lib/format";
 import { type ClaimStatus, metaSchema } from "@/lib/schema";
@@ -44,12 +45,12 @@ function Section({ id, title, children }: { id?: string; title: string; children
   );
 }
 
-function Terms({ items }: { items: [string, ReactNode][] }) {
+function Terms({ items }: { items: [string, string, ReactNode?][] }) {
   return (
     <dl className="divide-y divide-line border-y border-line">
-      {items.map(([term, meaning]) => (
+      {items.map(([term, meaning, mark]) => (
         <div key={term} className="grid gap-x-8 gap-y-1 py-4 md:grid-cols-[18rem_1fr]">
-          <dt className="font-medium text-ink">{term}</dt>
+          <dt className="font-medium text-ink">{mark ?? term}</dt>
           <dd className="max-w-prose">{meaning}</dd>
         </div>
       ))}
@@ -88,16 +89,14 @@ export default async function HowItWorks() {
       <Section title="How far to trust a statement">
         <p>
           Each statement in a guide carries a mark you can open to see the quote behind it. A quote
-          has to be found word for word in the page before a claim is saved. Then a second model,
+          has to be found in the page the agent read before a claim is saved. Then a second model,
           which sees only the quote and the text around it, tries to reject the claim.
         </p>
         <Terms
           items={(Object.keys(STATUS) as ClaimStatus[]).map((s) => [
             STATUS[s].label,
-            <span key={s} className="flex flex-wrap items-baseline gap-x-3">
-              <StatusLabel status={s} />
-              {STATUS[s].meaning}.
-            </span>,
+            `${STATUS[s].meaning}.`,
+            <StatusLabel key={s} status={s} />,
           ])}
         />
         <p>
@@ -113,7 +112,7 @@ export default async function HowItWorks() {
           fixed. A factor nobody could establish widens the score into a range instead of being
           guessed.
         </p>
-        <div className="overflow-x-auto">
+        <ScrollArea label="Points per factor">
           <table className="w-full min-w-2xl text-left">
             <thead className="border-b border-line-strong text-sm text-ink-3">
               <tr>
@@ -145,7 +144,7 @@ export default async function HowItWorks() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       </Section>
 
       <Section id="time" title="How the time is estimated">
@@ -154,7 +153,7 @@ export default async function HowItWorks() {
           range, which is our own estimate for a developer who has built an OAuth integration
           before. Waiting is only ever quoted from a source.
         </p>
-        <div className="overflow-x-auto">
+        <ScrollArea label="Time per step">
           <table className="w-full min-w-2xl text-left">
             <thead className="border-b border-line-strong text-sm text-ink-3">
               <tr>
@@ -177,7 +176,7 @@ export default async function HowItWorks() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollArea>
       </Section>
     </div>
   );

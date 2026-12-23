@@ -1,6 +1,8 @@
 import type { Actor, Assessment, Band, ClaimStatus, Timeline, Wait } from "./schema";
 
 const WORKDAY_MINUTES = 6 * 60;
+/** From here on, days say more than hours. */
+const LONG = 16 * 60;
 
 function plural(value: number, unit: string): string {
   return `${value} ${unit}${value === 1 ? "" : "s"}`;
@@ -9,7 +11,7 @@ function plural(value: number, unit: string): string {
 /** A single span of hands-on work. */
 export function minutes(value: number): string {
   if (value < 90) return `${value} min`;
-  if (value < 16 * 60) return plural(Math.round(value / 30) / 2, "hour");
+  if (value < LONG) return plural(Math.round(value / 30) / 2, "hour");
   return `${Math.round(value / WORKDAY_MINUTES)} working days`;
 }
 
@@ -23,6 +25,10 @@ export function span(low: string, high: string): string {
 }
 
 export function effort(range: { low: number; high: number }): string {
+  // Once the upper end is counted in days, so is the lower one: "1–4", not "7 hours – 4 days".
+  if (range.high >= LONG && range.low < LONG && range.low >= WORKDAY_MINUTES / 2) {
+    return span(plural(Math.round(range.low / WORKDAY_MINUTES), "working day"), minutes(range.high));
+  }
   return span(minutes(range.low), minutes(range.high));
 }
 
@@ -30,13 +36,18 @@ export function days(value: number): string {
   if (value * 24 < 1) return `${Math.max(1, Math.round(value * 1440))} min`;
   if (value < 1) return plural(Math.round(value * 24), "hour");
   if (value < 28) return plural(Math.round(value), "day");
-  if (value < 75) return plural(Math.round(value / 7), "week");
+  if (value < 90) return plural(Math.round(value / 7), "week");
   return plural(Math.round(value / 30), "month");
+}
+
+/** "Up to 10 days" has no lower end, and showing one would invent it. */
+export function daysSpan(low: number, high: number): string {
+  return low === 0 ? `Up to ${days(high)}` : span(days(low), days(high));
 }
 
 export function waitSpan(wait: Pick<Wait, "min_days" | "max_days">): string | null {
   if (wait.min_days === null || wait.max_days === null) return null;
-  return span(days(wait.min_days), days(wait.max_days));
+  return daysSpan(wait.min_days, wait.max_days);
 }
 
 /** The waiting line of a path, honest about what nobody has published. */
@@ -45,10 +56,10 @@ export function waiting(timeline: Timeline): { value: string; note: string } {
   if (timeline.basis === "unknown") {
     return { value: "Not published", note: "The provider gives no time" };
   }
-  const value = span(days(timeline.wait_min_days), days(timeline.wait_max_days));
+  const value = daysSpan(timeline.wait_min_days, timeline.wait_max_days);
   const basis = {
     documented: "Stated by the provider",
-    first_hand: "One team's experience; not a promise",
+    first_hand: "Reported by developers, not promised by the provider",
     mixed: "Part published, part reported",
   }[timeline.basis];
   return timeline.open_ended

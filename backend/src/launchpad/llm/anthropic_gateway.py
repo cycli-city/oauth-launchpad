@@ -56,6 +56,8 @@ def _wrap(exc: anthropic.APIError) -> ModelError:
         return ModelError("the model API is rate limiting requests", retryable=True)
     if isinstance(exc, anthropic.APIConnectionError):
         return ModelError("could not reach the model API", retryable=True)
+    if isinstance(exc, anthropic.APIStatusError) and "credit balance" in exc.message.lower():
+        return ModelError("the model API account is out of credit")
     if isinstance(exc, anthropic.APIStatusError):
         return ModelError(
             f"the model API returned HTTP {exc.status_code}", retryable=exc.status_code >= 500

@@ -26,9 +26,7 @@ from .guide import (
     Wait,
     WaitBasis,
 )
-from .quotes import durations_in
-
-_DAYS = {"minute": 1 / 1440, "hour": 1 / 24, "day": 1.0, "week": 7.0, "month": 30.0, "year": 365.0}
+from .quotes import days_stated, durations_in
 
 
 class GuideProblem(ValueError):
@@ -49,10 +47,6 @@ def _claim_text(claims: Mapping[str, Claim], ids: Iterable[str]) -> str:
     return " ".join(parts)
 
 
-def _days_stated(text: str) -> set[float]:
-    return {round(float(n) * _DAYS[unit], 3) for n, unit in durations_in(text)}
-
-
 def _wait_problem(step: StepDraft, claims: Mapping[str, Claim]) -> str | None:
     wait = step.wait
     if wait is None:
@@ -63,7 +57,9 @@ def _wait_problem(step: StepDraft, claims: Mapping[str, Claim]) -> str | None:
         return None
     if wait.min_days is None or wait.max_days is None or wait.min_days > wait.max_days:
         return f"step {step.id}: a {wait.basis} wait needs min_days <= max_days"
-    stated = _days_stated(_claim_text(claims, wait.claim_ids))
+    stated = days_stated(_claim_text(claims, wait.claim_ids))
+    # Providers often give a wait in stages, such as a first check and then a full review.
+    stated |= {a + b for a in stated for b in stated if a != b}
     for value in (wait.min_days, wait.max_days):
         if value and not any(abs(value - s) <= max(0.02, s * 0.02) for s in stated):
             return (
@@ -216,7 +212,7 @@ def assemble(
         scopes=draft.scopes,
         blockers=draft.blockers,
         open_questions=draft.open_questions,
-        observations=observations,
+        observations=list({(o.name, o.request): o for o in observations}.values()),
         claims=claims,
         sources=[s for s in sources if s.id in cited or s.kind is SourceKind.PROBE],
         provenance=Provenance(

@@ -137,7 +137,7 @@ class Workspace:
     async def _store_page(self, fetched: Fetched) -> Source:
         kind, tier = self._classify(fetched.final_url)
         source = Source(
-            id=self._next_source_id(),
+            id=self.next_source_id(),
             url=fetched.final_url,
             title=fetched.page.title,
             kind=kind,
@@ -153,8 +153,8 @@ class Workspace:
         await self.add_source(source, fetched.page.text)
         return source
 
-    def _next_source_id(self) -> str:
-        return f"s{len(self.sources) + 1}"
+    def next_source_id(self) -> str:
+        return _next_id("s", self.sources)
 
     async def add_source(self, source: Source, text: str) -> None:
         self.sources[source.id] = source
@@ -176,7 +176,7 @@ class Workspace:
     ) -> Source:
         self.observations.append(observation)
         source = Source(
-            id=self._next_source_id(),
+            id=self.next_source_id(),
             url=url,
             title=title,
             kind=SourceKind.PROBE,
@@ -246,7 +246,7 @@ class Workspace:
                 {"statement": claim.statement, "reason": checked.checks[-1].detail},
             )
             return checked
-        checked = checked.model_copy(update={"id": f"c{len(self.claims) + 1}"})
+        checked = checked.model_copy(update={"id": _next_id("c", self.claims)})
         self.claims[checked.id] = checked
         await self.store.save_claims([checked])
         citation = checked.citations[0]
@@ -273,6 +273,11 @@ class Workspace:
 
     def latest_retrieval(self) -> datetime | None:
         return max((s.retrieved_at for s in self.sources.values()), default=None)
+
+
+def _next_id(prefix: str, existing: Iterable[str]) -> str:
+    """Numbered from the highest in use: a review can remove some and leave gaps."""
+    return f"{prefix}{max((int(key[1:]) for key in existing), default=0) + 1}"
 
 
 def _same_statement(a: str, b: str) -> bool:

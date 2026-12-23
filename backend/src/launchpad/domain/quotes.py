@@ -182,6 +182,19 @@ _DURATION = re.compile(
 _UNIT_ROOT = {"min": "minute", "hr": "hour"}
 
 
+_DAYS = {"minute": 1 / 1440, "hour": 1 / 24, "day": 1.0, "week": 7.0, "month": 30.0, "year": 365.0}
+
+
+def days_stated(text: str) -> set[float]:
+    """Every duration in days. Business days also count as the calendar days they span."""
+    found = {round(float(n) * _DAYS[unit], 3) for n, unit in durations_in(text)}
+    for low, high, unit in _DURATION.findall(text):
+        if unit.lower().startswith(("business", "working")):
+            numbers = [float(_WORD_NUMBERS.get(n.lower(), n)) for n in (low, high) if n]
+            found |= {round(n * 7 / 5, 3) for n in numbers}
+    return found
+
+
 def durations_in(text: str) -> set[tuple[str, str]]:
     """Every (number, unit) stated, so "2-4 weeks" gives {(2, week), (4, week)}."""
     found: set[tuple[str, str]] = set()

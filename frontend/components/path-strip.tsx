@@ -1,4 +1,4 @@
-import { days, effort, span, waiting } from "@/lib/format";
+import { daysSpan, effort, waiting } from "@/lib/format";
 import type { Timeline } from "@/lib/schema";
 
 /** A focused day, so work and waiting share one axis. */
@@ -64,7 +64,7 @@ export function StripLegend({ timeline }: { timeline: Timeline }) {
       {timeline.wait_max_days > 0 && (
         <li className="flex items-center gap-2">
           <span className="hatch size-3 rounded-[2px]" aria-hidden />
-          Waiting: {span(days(timeline.wait_min_days), days(timeline.wait_max_days))}
+          Waiting: {daysSpan(timeline.wait_min_days, timeline.wait_max_days).toLowerCase()}
         </li>
       )}
       {timeline.open_ended && (

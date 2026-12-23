@@ -84,6 +84,21 @@ describe("applyEvents", () => {
     ]);
   });
 
+  it("clears the marks of a stopped attempt when the run is picked up again", () => {
+    const stopped = [
+      event("node.started", {}, "identify"),
+      event("node.succeeded", {}, "identify"),
+      event("node.failed", { error: "limit reached" }, "docs"),
+      event("node.skipped", { because: "docs" }, "approval"),
+      event("run.finished", { status: "failed" }),
+      event("run.resumed", { kept: ["identify"] }),
+    ];
+    const view = applyEvents(initialView(run), stopped);
+    expect(view.nodes.map((n) => n.status)).toEqual(["succeeded", "pending", "pending"]);
+    expect(view.nodes[1]?.note).toBeNull();
+    expect(view.finished).toBeNull();
+  });
+
   it("ignores events it does not understand", () => {
     const odd = [event("something.new"), event("claim.recorded", { nope: true })];
     const view = applyEvents(initialView(run), odd);

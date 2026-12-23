@@ -21,7 +21,7 @@ def days(value: float) -> str:
         return minutes(max(1, round(value * 1440)))
     if value < 21:
         return f"{value:.0f} day" + ("" if round(value) == 1 else "s")
-    if value < 60:
+    if value < 90:
         return f"{value / 7:.0f} weeks"
     return f"{value / 30:.0f} months"
 
@@ -30,13 +30,18 @@ def _span(low: str, high: str) -> str:
     return low if low == high else f"{low} to {high}"
 
 
+def _days_span(low: float, high: float) -> str:
+    """ "Up to 10 days" has no lower end, and inventing one would be a claim of its own."""
+    return f"up to {days(high)}" if low == 0 else _span(days(low), days(high))
+
+
 def waiting(timeline: Timeline) -> str:
     if timeline.basis == "none":
         return "none"
-    known = _span(days(timeline.wait_min_days), days(timeline.wait_max_days))
+    known = _days_span(timeline.wait_min_days, timeline.wait_max_days)
     if timeline.basis == "unknown":
         return "unknown (the provider publishes no time)"
-    source = "one developer's experience" if timeline.basis == "first_hand" else "documented"
+    source = "reported by developers" if timeline.basis == "first_hand" else "documented"
     if timeline.basis == "mixed":
         source = "part documented, part reported"
     more = ", plus a wait with no published time" if timeline.open_ended else ""
@@ -61,7 +66,7 @@ def _step(number: int, step: Step) -> list[str]:
         if wait.basis is WaitBasis.UNKNOWN or wait.min_days is None or wait.max_days is None:
             span = "no published time"
         else:
-            span = _span(days(wait.min_days), days(wait.max_days))
+            span = _days_span(wait.min_days, wait.max_days)
         lines.append(f"   Wait: {wait.label}, {span}{_refs(wait.claim_ids)}")
     if step.agent_prompt:
         lines += ["", "   ```text", *(f"   {x}" for x in step.agent_prompt.splitlines()), "   ```"]

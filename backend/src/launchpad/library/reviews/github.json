@@ -1,0 +1,121 @@
+{
+  "on": "2026-12-23",
+  "corrections": [
+    {
+      "what": "The endpoint checks were answered by the network proxy of the sandbox the agents ran in, not by GitHub.",
+      "fix": "All three were removed, so GitHub's endpoints are not tested in this guide."
+    },
+    {
+      "what": "The agents researched only OAuth apps and left GitHub Apps, which GitHub prefers, as an open question.",
+      "fix": "Evidence from GitHub's own comparison was added and GitHub Apps became the default path."
+    }
+  ],
+  "drop_probes": true,
+  "aliases": [
+    "github",
+    "github app",
+    "github apps"
+  ],
+  "add": [
+    {
+      "topic": "registration",
+      "statement": "GitHub generally prefers GitHub Apps to OAuth apps because they use fine-grained permissions, give more control over which repositories the app can access, and use short-lived tokens.",
+      "modality": "recommended",
+      "url": "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/differences-between-github-apps-and-oauth-apps",
+      "quote": "In general, GitHub Apps are preferred to OAuth apps because they use fine-grained permissions, give more control over which repositories the app can access, and use short-lived installation access tokens."
+    },
+    {
+      "topic": "review_requirement",
+      "statement": "Once a GitHub App is set to public, any user on GitHub can install and authorize it.",
+      "url": "https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/making-a-github-app-public-or-private",
+      "quote": "If you set your GitHub App registration to public, any user on GitHub can install it and authorize it.",
+      "applies_to": "GitHub Apps"
+    },
+    {
+      "topic": "testing_mode",
+      "statement": "A private GitHub App can only be installed on the account that owns it.",
+      "url": "https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/making-a-github-app-public-or-private",
+      "quote": "If you set your GitHub App registration to private, it can only be installed on the account that owns the app.",
+      "applies_to": "GitHub Apps"
+    },
+    {
+      "topic": "marketplace",
+      "statement": "Publishing a public GitHub App to GitHub Marketplace is a choice, not a requirement.",
+      "url": "https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/making-a-github-app-public-or-private",
+      "quote": "If your GitHub App is public to all users on GitHub, you can also choose to publish it to GitHub Marketplace.",
+      "applies_to": "GitHub Apps"
+    },
+    {
+      "topic": "registration",
+      "statement": "Register a GitHub App from Settings > Developer settings > GitHub Apps > New GitHub App; the name must be unique across GitHub and no longer than 34 characters.",
+      "url": "https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/registering-a-github-app",
+      "quote": "You should choose a clear and short name. The name cannot be longer than 34 characters.",
+      "applies_to": "GitHub Apps"
+    },
+    {
+      "topic": "redirect_uri",
+      "statement": "A GitHub App can have up to 10 callback URLs.",
+      "url": "https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/registering-a-github-app",
+      "quote": "You can enter up to 10 callback URLs.",
+      "applies_to": "GitHub Apps"
+    },
+    {
+      "topic": "scopes",
+      "statement": "A GitHub App does not request scopes; it uses fine-grained permissions set when the app is registered.",
+      "url": "https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-user-access-token-for-a-github-app",
+      "quote": "Unlike OAuth apps, GitHub Apps do not request scopes during authorization to decide which resources the resulting token can access. Instead, they use fine-grained permissions set on the application registration.",
+      "applies_to": "GitHub Apps"
+    },
+    {
+      "topic": "scopes",
+      "statement": "A GitHub App user access token only has permissions that both the user and the app have.",
+      "url": "https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-user-access-token-for-a-github-app",
+      "quote": "A GitHub App user access token only has permissions that both the user and the app have.",
+      "applies_to": "GitHub Apps"
+    },
+    {
+      "topic": "registration",
+      "statement": "Select \"Request user authorization (OAuth) during installation\" to have users authorize the app when they install it.",
+      "url": "https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/registering-a-github-app",
+      "quote": "Optionally, to prompt users to authorize your app when they install it, select **Request user authorization (OAuth) during installation**.",
+      "applies_to": "GitHub Apps"
+    },
+    {
+      "topic": "token_lifetime",
+      "statement": "A GitHub App user access token expires after 8 hours by default, and a refresh token renews it.",
+      "url": "https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-user-access-token-for-a-github-app",
+      "quote": "By default, the user access token expires after 8 hours. You can use a refresh token to regenerate a user access token.",
+      "applies_to": "GitHub Apps"
+    },
+    {
+      "topic": "token_lifetime",
+      "statement": "GitHub Apps and OAuth apps registered on GitHub.com from January 5, 2027 only support expiring user access tokens.",
+      "url": "https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/registering-a-github-app",
+      "quote": "Starting January 5, 2027, newly registered GitHub Apps and OAuth apps on GitHub.com will only support expiring user access tokens."
+    },
+    {
+      "topic": "org_approval",
+      "statement": "An organization member who cannot install a GitHub App can send a request, and GitHub emails the organization owner, who decides whether to install it and on which repositories.",
+      "url": "https://docs.github.com/en/apps/using-github-apps/requesting-a-github-app-from-your-organization-owner",
+      "quote": "If you don't have permission to install the GitHub App on the organization, GitHub will send an email to the organization owner to notify them of the request. The organization owner can modify the repositories that you selected and choose whether to install the GitHub App.",
+      "applies_to": "GitHub Apps"
+    },
+    {
+      "topic": "scopes",
+      "statement": "A GitHub App can ask for access to issues and pull requests without the repository's contents, while an OAuth app needs the repo scope for either.",
+      "url": "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/differences-between-github-apps-and-oauth-apps",
+      "quote": "GitHub Apps can request separate access to issues and pull requests without accessing the actual contents of the repository."
+    },
+    {
+      "topic": "other",
+      "statement": "An OAuth app is the better choice only if you need enterprise-level resources, which GitHub Apps cannot yet be given.",
+      "modality": "recommended",
+      "url": "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/differences-between-github-apps-and-oauth-apps",
+      "quote": "If your app needs to access enterprise-level resources such as the enterprise object itself, you should use an OAuth app because a GitHub App cannot yet be given permissions against an enterprise."
+    }
+  ],
+  "drop": [
+    "GitHub keeps 5% of the sale price"
+  ],
+  "brief": "Write three paths. (1) `github_app`, the default: a GitHub App that any GitHub user or organization can install and authorize. Its review fact is stated by the claim that any user can install a public app. Include the step of making the app public, and the step where an organization owner installs it. (2) `oauth_app`: an OAuth app acting as the user, for products that need user-wide access, or already use one. Fold customer organization approval into this path. (3) `device_flow`: a CLI or headless agent.\nIn the verdict, say to use a GitHub App unless there is a reason not to, and that there is no review to wait for. Point out the January 5, 2027 change to expiring tokens.\nGitHub's endpoints were not tested for this guide, so do not describe any test results. Add an open question saying so, with how to check: open the authorization URL with the app's own client ID."
+}

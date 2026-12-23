@@ -1,3 +1,4 @@
+import asyncio
 import os
 import uuid
 from pathlib import Path
@@ -36,7 +37,15 @@ def migrated():
     assert "test" in URL.rsplit("/", 1)[-1], "TEST_DATABASE_URL must name a test database"
     config = Config(str(Path(__file__).parents[2] / "alembic.ini"))
     config.attributes["database_url"] = URL
-    command.downgrade(config, "base")
+
+    async def empty() -> None:
+        engine = make_engine(URL)
+        async with engine.begin() as connection:
+            await connection.execute(text("drop schema public cascade"))
+            await connection.execute(text("create schema public"))
+        await engine.dispose()
+
+    asyncio.run(empty())
     command.upgrade(config, "head")
 
 

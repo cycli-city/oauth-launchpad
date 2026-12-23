@@ -1,0 +1,20 @@
+{
+  "on": "2026-12-23",
+  "corrections": [
+    {
+      "what": "The send-only path showed the review time as unpublished, because the draft gave Google's 10 business days in calendar days and the check did not convert them.",
+      "fix": "The check now converts business days, and the wait shows Google's own figure."
+    },
+    {
+      "what": "The security assessment had no wait attached, although an outside assessor carries it out.",
+      "fix": "It is now shown as a wait with no published time."
+    }
+  ],
+  "aliases": [
+    "gmail",
+    "google mail",
+    "google workspace gmail",
+    "google"
+  ],
+  "brief": "Keep the three paths: reading or managing mail for any user (default), sending only for any user, and only your own Workspace organization. Send-only review: Google's expected 10 business days is 14 calendar days. Restricted review: Google's 6 weeks. Attach a second wait, basis unknown, to the security assessment step, because the assessor's turnaround is not published by Google; mention what the integration vendor reports only as that vendor's report. In the verdict, tell the reader that dropping from reading to sending removes the yearly assessment."
+}

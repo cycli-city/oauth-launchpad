@@ -14,7 +14,7 @@ from typing import Any, Literal
 from pydantic import BaseModel
 
 from ..domain.assemble import GuideProblem, assemble, problems_in, prune
-from ..domain.evidence import Claim
+from ..domain.evidence import Claim, ClaimStatus
 from ..domain.guide import (
     AccountAccess,
     Artifacts,
@@ -190,6 +190,8 @@ def _claim_view(claim: Claim) -> dict[str, Any]:
         view["value"] = claim.value
     if claim.applies_to:
         view["applies_to"] = claim.applies_to
+    if claim.status is ClaimStatus.INFERRED and claim.checks:
+        view["caveat"] = claim.checks[-1].detail
     return view
 
 
@@ -207,7 +209,8 @@ def build_prompt(ws: Workspace, missing: list[str]) -> str:
 Provider: {ws.profile.name} ({ws.profile.domain}). {ws.profile.summary}
 App console: {ws.profile.portal_url or "not established"}
 
-Claims (JSON). `reported` and `inferred` ones are weaker: say so in the text when you rely on them.
+Claims (JSON). Where a step rests on a `reported` claim, say who reports it. Do not write words \
+like "inferred" or "verified" in the guide; the reader sees each claim's status next to the text.
 {json.dumps(claims, indent=1, ensure_ascii=False)}
 
 What we tried ourselves:
@@ -298,11 +301,14 @@ async def synthesize(
     *,
     run_id: str,
     missing_topics: list[str],
+    editor_brief: str = "",
     failed_nodes: list[str],
 ) -> tuple[Guide, Usage]:
     assert ws.profile is not None
     usage = Usage()
     prompt = build_prompt(ws, missing_topics)
+    if editor_brief:
+        prompt += f"\n\nFrom the editor, on what this guide should cover:\n{editor_brief}"
     asked = prompt
     guide_draft: GuideDraft | None = None
     problems: list[str] = []

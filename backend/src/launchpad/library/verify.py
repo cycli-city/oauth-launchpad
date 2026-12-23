@@ -4,11 +4,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from typing import Any
 
-from ..agents.verify import judge
+from ..agents.probe import discover, probe
+from ..agents.verify import judge, settle
+from ..agents.workspace import Workspace
 from ..domain.evidence import Claim, ClaimStatus, QuoteMatch, Source, SourceKind
 from ..domain.quotes import locate
-from ..domain.verification import apply_verdict, finalize, structural_gates
+from ..domain.verification import finalize, structural_gates
 from ..llm.gateway import ModelGateway
 from ..net.fetcher import Fetcher, FetchError
 from .bundle import Bundle
@@ -76,21 +79,40 @@ async def rejudge(state: Recheck, gateway: ModelGateway) -> list[Claim]:
         if claim not in readable:
             judged.append(claim)
             continue
-        found = verdicts.get(claim.id)
-        judged.append(
-            apply_verdict(
-                claim,
-                found.verdict if found else None,
-                found.reason if found else failures.get(claim.id, ""),
-                sources,
-            )
-        )
+        judged.append(settle(claim, verdicts, failures, sources, state.texts))
     order = {c.id: i for i, c in enumerate(bundle.claims)}
     return sorted(finalize([*keep, *judged], sources), key=lambda c: order[c.id])
 
 
 def _first_hand(sources: dict[str, Source]) -> set[str]:
     return {i for i, s in sources.items() if s.kind is SourceKind.FIRST_HAND}
+
+
+async def probe_again(bundle: Bundle, fetcher: Fetcher) -> Bundle:
+    """Repeat the metadata and endpoint checks, replacing the ones on file."""
+
+    async def quiet(kind: str, data: dict[str, Any], node: str | None = None) -> None:
+        return None
+
+    cited = {c.source_id for claim in bundle.claims for c in claim.citations}
+    kept = [s for s in bundle.sources if s.kind is not SourceKind.PROBE or s.id in cited]
+    workspace = Workspace(
+        query=bundle.provider.name,
+        fetcher=fetcher,
+        emit=quiet,
+        profile=bundle.provider,
+        sources={s.id: s for s in kept},
+        claims={c.id: c for c in bundle.claims},
+    )
+    await discover(workspace)
+    await probe(workspace)
+    # Only what was seen is replaced. The claims, and so the guide's text, stay as reviewed.
+    return bundle.model_copy(
+        update={
+            "observations": workspace.observations,
+            "sources": list(workspace.sources.values()),
+        }
+    )
 
 
 def report(results: dict[str, Recheck]) -> str:

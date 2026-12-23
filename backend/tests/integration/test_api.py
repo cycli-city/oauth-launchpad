@@ -5,6 +5,7 @@ import pytest
 
 from launchpad.api.app import client_address, target_key
 from launchpad.db import runs
+from launchpad.llm.gateway import ModelError
 from launchpad.runtime import Runtime
 
 
@@ -155,3 +156,36 @@ def test_forwarded_addresses_are_believed_only_up_to_our_own_proxies():
 def test_target_key_treats_a_site_and_its_pages_alike():
     assert target_key("https://www.Acme.com/pricing?x=1") == target_key("acme.com")
     assert target_key("  Acme   CRM ") == "acme crm"
+
+
+async def test_a_stopped_run_continues_without_repeating_finished_work(
+    api, sessions, worker, gateway
+):
+    gateway.errors["synthesize"] = [ModelError("the usage limit was reached")]
+    gateway.errors["verify"] = [ModelError("the usage limit was reached")]
+    run_id = (await start(api)).json()["run_id"]
+    await work_one(sessions, worker)
+    stopped = (await api.get(f"/api/runs/{run_id}")).json()
+    assert stopped["status"] == "failed"
+    assert stopped["error"] == "the usage limit was reached"
+
+    gateway.calls.clear()
+    assert (await api.post(f"/api/runs/{run_id}/resume")).json()["status"] == "queued"
+    await work_one(sessions, worker)
+    # The unread claims are read now; nothing is researched again.
+    assert gateway.calls == ["verify", "synthesize"]
+    run = (await api.get(f"/api/runs/{run_id}")).json()
+    assert run["status"] == "succeeded"
+    guide = (await api.get(f"/api/guides/{run['guide_slug']}")).json()["guide"]
+    assert guide["provenance"]["summary"]["unverified"] == 0
+    assert (await api.post(f"/api/runs/{run_id}/resume")).status_code == 409
+
+
+async def test_claims_already_read_are_not_read_again(api, sessions, worker, gateway):
+    gateway.errors["synthesize"] = [ModelError("stopped")]
+    run_id = (await start(api)).json()["run_id"]
+    await work_one(sessions, worker)
+    gateway.calls.clear()
+    await api.post(f"/api/runs/{run_id}/resume")
+    await work_one(sessions, worker)
+    assert gateway.calls == ["synthesize"]

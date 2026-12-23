@@ -58,7 +58,7 @@ export function StatusDot({ status }: { status: ClaimStatus }) {
 
 export function StatusLabel({ status }: { status: ClaimStatus }) {
   return (
-    <span className="inline-flex items-center gap-1.5 text-sm" title={STATUS[status].meaning}>
+    <span className="inline-flex items-center gap-1.5" title={STATUS[status].meaning}>
       <StatusDot status={status} />
       {STATUS[status].label}
     </span>
@@ -140,7 +140,9 @@ export function Cite({ ids }: { ids: string[] }) {
           <ul className="space-y-4 divide-y divide-line [&>li+li]:pt-4">
             {found.map((claim) => (
               <li key={claim.id}>
-                <StatusLabel status={claim.status} />
+                <p className="text-sm">
+                  <StatusLabel status={claim.status} />
+                </p>
                 <p className="mt-1 text-sm">{claim.statement}</p>
                 <Quotes claim={claim} sources={sources} />
               </li>

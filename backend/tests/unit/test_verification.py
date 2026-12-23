@@ -14,6 +14,7 @@ from launchpad.domain.verification import (
     apply_verdict,
     detect_conflicts,
     finalize,
+    narrow,
     structural_gates,
 )
 
@@ -66,6 +67,35 @@ def test_checker_can_reject(verdict):
 def test_partial_support_becomes_an_inference():
     result = apply_verdict(gate(claim()), Verdict.PARTIAL, "drops a condition", OFFICIAL)
     assert result.status is ClaimStatus.INFERRED
+
+
+PAGE = "Apps must be reviewed before launch. Private apps are exempt from review for 30 days."
+
+
+def test_an_overstated_claim_is_reworded_with_the_condition_it_dropped():
+    exact = narrow(
+        gate(claim(), text=PAGE),
+        "Apps must be reviewed before launch, except private apps.",
+        "Private apps are exempt from review",
+        "drops the exemption",
+        {"s1": PAGE},
+    )
+    assert exact.status is ClaimStatus.VERIFIED
+    assert exact.statement.endswith("except private apps.")
+    assert len(exact.citations) == 2
+    assert "Apps must be reviewed." in exact.checks[-1].detail
+
+
+@pytest.mark.parametrize(
+    ("statement", "quote"),
+    [
+        ("Private apps never need a review.", "Private apps skip review for good"),
+        ("Private apps are exempt for 90 days.", "Private apps are exempt from review"),
+        ("", ""),
+    ],
+)
+def test_the_checkers_own_wording_has_to_pass_the_gates_too(statement, quote):
+    assert narrow(gate(claim(), text=PAGE), statement, quote, "x", {"s1": PAGE}) is None
 
 
 def test_agreement_does_not_lift_a_forum_post_to_verified():

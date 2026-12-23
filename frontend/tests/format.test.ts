@@ -24,11 +24,13 @@ describe("durations", () => {
     expect(days(1)).toBe("1 day");
     expect(days(20)).toBe("20 days");
     expect(days(42)).toBe("6 weeks");
+    expect(days(84)).toBe("12 weeks");
     expect(days(90)).toBe("3 months");
   });
 
   it("shares a unit across a range only when both ends have it", () => {
     expect(effort({ low: 170, high: 580 })).toBe("3–9.5 hours");
+    expect(effort({ low: 450, high: 1500 })).toBe("1–4 working days");
     expect(effort({ low: 60, high: 240 })).toBe("60 min – 4 hours");
     expect(span("1 day", "20 days")).toBe("1–20 days");
     expect(span("5 days", "5 days")).toBe("5 days");
@@ -52,14 +54,14 @@ describe("waiting", () => {
     expect(wait.value).toBe("15–20 days, or more");
   });
 
-  it("does not present one team's experience as the provider's word", () => {
+  it("does not present developers' reports as the provider's word", () => {
     const wait = waiting({
       ...timeline,
       basis: "first_hand",
       wait_min_days: 15,
       wait_max_days: 20,
     });
-    expect(wait.note).toContain("One team");
+    expect(wait.note).toContain("not promised by the provider");
   });
 });
 

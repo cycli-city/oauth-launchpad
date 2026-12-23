@@ -1,4 +1,5 @@
 import asyncio
+from dataclasses import replace
 from graphlib import CycleError
 
 import pytest
@@ -54,6 +55,23 @@ def execute(nodes, journal=None, completed=None):
 
 def test_the_real_pipeline_is_a_valid_graph():
     validate(PIPELINE)
+
+
+async def test_probe_waits_for_discovery_even_when_the_docs_are_already_done():
+    order = []
+
+    def stage(key):
+        async def run(ctx):
+            order.append(f"{key} in")
+            await asyncio.sleep(0)
+            order.append(f"{key} out")
+            return NodeResult({})
+
+        return run
+
+    nodes = [replace(n, run=stage(n.key)) for n in PIPELINE]
+    await execute(nodes, completed={"identify": {}, "docs": {}, "approval": {}})
+    assert order[:4] == ["discover in", "discover out", "probe in", "probe out"]
 
 
 def test_cycles_and_unknown_dependencies_are_refused():

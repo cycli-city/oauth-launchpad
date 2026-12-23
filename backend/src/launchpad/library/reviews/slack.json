@@ -1,0 +1,20 @@
+{
+  "on": "2026-12-23",
+  "corrections": [
+    {
+      "what": "The endpoint check called Slack's OpenID sign-in endpoint instead of the one apps install through.",
+      "fix": "The check now prefers the app flow, and both endpoints were tried again."
+    },
+    {
+      "what": "The Marketplace wait left out the first stage, up to 10 business days, and showed only the 10 weeks that follow.",
+      "fix": "The two published stages are now added together."
+    }
+  ],
+  "probe_again": true,
+  "aliases": [
+    "slack",
+    "slack bot",
+    "slack api"
+  ],
+  "brief": "Keep the three paths: own workspace, any workspace with an unlisted app (default), and Marketplace. The choice between the last two turns on whether the product is commercial, so say that in `choose_when` for both. On the Marketplace path, the review wait is the two published stages together: up to 10 business days of preliminary review plus up to 10 weeks of functional review, so 0 to 84 days, citing both claims."
+}

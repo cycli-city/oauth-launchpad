@@ -74,6 +74,7 @@ class ScriptedGateway:
         self.calls = []
         self.tool_log = []
         self.verdicts = {}
+        self.exact = {}
         self.drafts = []
         self.gate = None
 
@@ -233,12 +234,16 @@ class ScriptedGateway:
                         "claim_id": i,
                         "verdict": self.verdicts.get(i, "supported"),
                         "reason": "The quote says so.",
+                        "exact_statement": self.exact.get(i, ("", ""))[0],
+                        "exact_quote": self.exact.get(i, ("", ""))[1],
                     }
                     for i in ids
                 ]
             }
         else:
-            claims = json.loads(prompt.split("rely on them.\n")[1].split("\n\nWhat we tried")[0])
+            claims = json.loads(
+                prompt.split("next to the text.\n")[1].split("\n\nWhat we tried")[0]
+            )
             build = self.drafts.pop(0) if self.drafts else good_draft
             answer = build({c["topic"]: c["id"] for c in claims if c["status"] != "observed"})
         return schema.model_validate(answer), Usage(turns=1, input_tokens=50, output_tokens=50)

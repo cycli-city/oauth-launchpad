@@ -22,6 +22,7 @@ from .workspace import Workspace
 
 FAKE_CLIENT = "oauth-launchpad-probe"
 FAKE_REDIRECT = "https://example.com/callback"
+OPENID = "OpenID Connect sign-in"
 _WELL_KNOWN = (
     ("/.well-known/oauth-authorization-server", "OAuth server metadata"),
     ("/.well-known/openid-configuration", "OpenID Connect metadata"),
@@ -106,7 +107,7 @@ async def _record_metadata(
         body=body,
     )
     # A provider's sign-in service can differ from the OAuth its API uses, so these are kept apart.
-    applies = "OpenID Connect sign-in" if openid else None
+    applies = OPENID if openid else None
     suffix = " (published for OpenID Connect sign-in)" if openid else ""
 
     def quoted(key: str) -> str:
@@ -159,7 +160,8 @@ def _endpoint(ws: Workspace, topic: Topic) -> str | None:
         and "{" not in c.value
         and is_official(c.value, ws.profile.official_domains)
     ]
-    options.sort(key=lambda c: (c.applies_to is not None, not c.strong))
+    # The sign-in service comes last: it can be a different endpoint from the one apps use.
+    options.sort(key=lambda c: (c.applies_to == OPENID, c.applies_to is not None, not c.strong))
     return options[0].value if options else None
 
 
@@ -194,6 +196,7 @@ async def _probe_authorize(ws: Workspace, endpoint: str) -> str:
         return await _failed(ws, "Authorization endpoint", request, endpoint, exc)
     leaked = host_of(final) == "example.com"
     login = _is_login(final, body)
+    blocked = _is_bot_wall(response.status_code, body)
     if leaked:
         meaning = "It redirected to an unregistered address, which a provider should never do."
     elif login:
@@ -201,13 +204,15 @@ async def _probe_authorize(ws: Workspace, endpoint: str) -> str:
             "The endpoint is live. It asks for sign-in before it checks the app, so a wrong client "
             "id only shows up after your user logs in."
         )
+    elif blocked:
+        meaning = f"{_BLOCKED} Open the address in a browser to see it for yourself."
     elif response.status_code == 404:
         meaning = "It answers 404 for an unknown app, so a 404 here can mean a wrong client id."
     elif response.status_code >= 400:
         meaning = "The endpoint is live and rejects an unknown app straight away."
     else:
         meaning = "The endpoint is live. It shows a page instead of an error for an unknown app."
-    result = f"HTTP {response.status_code}" + (" at a sign-in page" if login else "")
+    result = _result(response.status_code, login=login, blocked=blocked)
     source = await ws.add_observation(
         Observation(
             name="Authorization endpoint",
@@ -279,10 +284,13 @@ async def _probe_console(ws: Workspace, url: str) -> str:
     except FetchError as exc:
         return await _failed(ws, "App console", request, url, exc)
     login = _is_login(final, body)
-    result = f"HTTP {response.status_code}" + (" at a sign-in page" if login else "")
+    blocked = _is_bot_wall(response.status_code, body)
+    result = _result(response.status_code, login=login, blocked=blocked)
     meaning = (
         "The console needs an account, so registering the app is a step you have to do."
         if login
+        else _BLOCKED
+        if blocked
         else "The page opened without an account."
         if response.status_code < 400
         else "The console did not open without an account."
@@ -322,6 +330,28 @@ async def _failed(ws: Workspace, name: str, request: str, url: str, exc: FetchEr
         body=f"{request}\n{result}",
     )
     return result
+
+
+_BLOCKED = "A bot filter answered instead of the provider, so this says nothing about the page."
+_BOT_WALL = re.compile(
+    r"just a moment|access to this page has been denied|captcha|unusual traffic|are you a robot"
+    r"|verify you are human|cf-chl",
+    re.IGNORECASE,
+)
+
+
+def _is_bot_wall(status: int, body: bytes) -> bool:
+    text = body[:20_000].decode("utf-8", "replace")
+    return status in {403, 429, 503} and bool(_BOT_WALL.search(text))
+
+
+def _result(status: int, *, login: bool, blocked: bool) -> str:
+    """What came back, without passing off a bot filter's answer as the provider's."""
+    if login and status >= 400:
+        return "sent on to a sign-in page, which blocked our automated request"
+    if blocked:
+        return f"HTTP {status} from a bot filter"
+    return f"HTTP {status}" + (" at a sign-in page" if login else "")
 
 
 def _is_login(final_url: str, body: bytes) -> bool:

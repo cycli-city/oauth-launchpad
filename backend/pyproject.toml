@@ -48,6 +48,7 @@ ignore = ["S101", "RUF001", "RUF002", "RUF003", "B008"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S"]
+"alembic/versions/*" = ["E501"]
 "src/launchpad/agents/prompts.py" = ["E501"]
 # Enum members such as TOKEN_ENDPOINT are not passwords.
 "src/launchpad/domain/*" = ["S105"]

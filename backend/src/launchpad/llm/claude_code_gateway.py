@@ -243,7 +243,7 @@ class ClaudeCodeGateway:
         if final.get("subtype") == "error_max_turns":
             return AgentOutcome(usage, "turn_limit")
         if final.get("is_error"):
-            raise ModelError("claude reported an error", retryable=True)
+            raise _failure(final)
         return AgentOutcome(usage, "finished", str(final.get("result") or ""))
 
     async def generate[T: BaseModel](
@@ -259,6 +259,8 @@ class ClaudeCodeGateway:
             *("--json-schema", json.dumps(strict_schema(schema))),
         )
         final = await self._run(command, prompt, ignore)
+        if final.get("is_error"):
+            raise _failure(final)
         output = final.get("structured_output")
         if output is None:
             raise ModelError(f"{name}: no structured answer", retryable=True)
@@ -268,6 +270,17 @@ class ClaudeCodeGateway:
             raise ModelError(
                 f"{name}: the answer did not match its schema", retryable=True
             ) from exc
+
+
+def _failure(final: dict[str, Any]) -> ModelError:
+    """Why the CLI gave up, in words that help. Its own text is not passed on: it can hold paths."""
+    said = str(final.get("result") or "").lower()
+    if "limit" in said and any(word in said for word in ("usage", "reset", "hit your", "reached")):
+        # Trying again before the reset only fails again.
+        return ModelError("the Claude Code usage limit was reached")
+    if any(word in said for word in ("log in", "login", "authenticat", "credential")):
+        return ModelError("Claude Code is not signed in")
+    return ModelError("Claude Code stopped with an error", retryable=True)
 
 
 def _hits(content: Any) -> list[SearchHit]:

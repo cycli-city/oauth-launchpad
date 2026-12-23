@@ -1,6 +1,7 @@
 import asyncio
 from datetime import timedelta
 
+import httpx
 import pytest
 from fakes import acme_fetcher, acme_site, inventive_draft
 from sqlalchemy import select, update
@@ -220,8 +221,6 @@ async def test_cancelling_a_running_run(sessions, worker, gateway):
 
 @pytest.mark.parametrize("outage", ["https://acme.dev/oauth", "https://acme.com/oauth/token"])
 async def test_an_unreachable_page_does_not_end_the_run(sessions, gateway, outage):
-    import httpx
-
     def site(request):
         if str(request.url) == outage:
             raise httpx.ConnectError("down")
@@ -236,3 +235,45 @@ async def test_an_unreachable_page_does_not_end_the_run(sessions, gateway, outag
     await fetcher.aclose()
     assert guide is not None
     assert run.status in {RunStatus.SUCCEEDED, RunStatus.PARTIAL}
+
+
+async def test_the_checker_rewords_a_claim_that_overstates(sessions, worker, gateway):
+    gateway.verdicts["c2"] = "partial"
+    gateway.exact["c2"] = (
+        "Redirect URIs must use HTTPS, match exactly, and be used within 10 minutes.",
+        "within 10 minutes",
+    )
+    _, _, guide = await execute(sessions, worker, await queue(sessions))
+    reworded = next(c for c in guide.claims if c.id == "c2")
+    assert reworded.status == "verified"
+    assert "10 minutes" in reworded.statement
+    assert len(reworded.citations) == 2
+
+
+WALL = "<html><title>Access to this page has been denied</title><body>Press and hold</body></html>"
+
+
+@pytest.mark.parametrize(
+    ("walled", "expected"),
+    [
+        (
+            "https://acme.com/login",
+            "sent on to a sign-in page, which blocked our automated request",
+        ),
+        ("https://acme.com/oauth/authorize", "HTTP 403 from a bot filter"),
+    ],
+)
+async def test_a_bot_filters_answer_is_not_passed_off_as_the_providers(
+    sessions, gateway, walled, expected
+):
+    def site(request):
+        if str(request.url).startswith(walled):
+            return httpx.Response(403, html=WALL)
+        return acme_site(request)
+
+    fetcher = acme_fetcher(site)
+    worker = Worker(sessions, gateway, fetcher)
+    _, _, guide = await execute(sessions, worker, await queue(sessions))
+    await fetcher.aclose()
+    seen = {o.name: o for o in guide.observations}
+    assert seen["Authorization endpoint"].result == expected

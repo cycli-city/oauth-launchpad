@@ -11,7 +11,7 @@ from pydantic import BaseModel
 
 from launchpad.agents.synthesis import Draft
 from launchpad.llm.anthropic_gateway import AnthropicGateway
-from launchpad.llm.claude_code_gateway import _hits, _ToolServer
+from launchpad.llm.claude_code_gateway import _failure, _hits, _ToolServer
 from launchpad.llm.gateway import AgentTask, ModelError, Tool, ToolRefusal, strict_schema
 
 
@@ -226,3 +226,18 @@ def test_search_results_are_read_from_cli_output():
     text = 'Results for query: "x"\n\nLinks: [{"title":"A","url":"https://a.com"}]\n\nSummary'
     assert [h.url for h in _hits([{"type": "text", "text": text}])] == ["https://a.com"]
     assert _hits("Links: [not json]\n") == []
+
+
+@pytest.mark.parametrize(
+    ("said", "expected", "retryable"),
+    [
+        ("You've hit your limit · resets 3pm", "usage limit", False),
+        ("Invalid credentials at /home/me/.claude", "not signed in", False),
+        ("Something odd", "stopped with an error", True),
+    ],
+)
+def test_cli_failures_are_explained_without_leaking_its_output(said, expected, retryable):
+    error = _failure({"is_error": True, "result": said})
+    assert expected in str(error)
+    assert error.retryable is retryable
+    assert "/home" not in str(error)

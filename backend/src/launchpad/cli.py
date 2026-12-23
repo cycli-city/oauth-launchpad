@@ -6,6 +6,7 @@ import argparse
 import asyncio
 import json
 import sys
+import uuid
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -21,8 +22,9 @@ from .db.session import make_engine, make_sessions
 from .db.tables import ResearchRun
 from .domain.assemble import GuideProblem
 from .domain.guide import Guide
-from .library.bundle import DATA, Bundle, load_library
-from .library.verify import Recheck, recheck, rejudge, report
+from .library.bundle import DATA, Bundle, ReviewRecord, load_library
+from .library.review import clone_for_review, load_review, prepare
+from .library.verify import Recheck, probe_again, recheck, rejudge, report
 from .logs import configure_logging
 from .runtime import Runtime, make_fetcher, make_gateway
 
@@ -112,6 +114,60 @@ async def research(query: str) -> int:
         await engine.dispose()
 
 
+async def review(slug: str, resume: uuid.UUID | None = None) -> int:
+    """Apply `library/reviews/<slug>.json` to a guide's research, then verify and write it again.
+
+    `resume` continues a review that was interrupted, keeping the claims it had already checked.
+    """
+    settings = get_settings()
+    notes = load_review(slug)
+    engine = make_engine(settings.database_url)
+    sessions = make_sessions(engine)
+    runtime = await Runtime.create(settings, sessions)
+    try:
+        if runtime.worker is None:
+            print(runtime.reason, file=sys.stderr)
+            return 1
+        if resume is None:
+            async with sessions() as session:
+                found = await get_guide(session, slug)
+            if found is None or found[1].run_id is None:
+                print(f"no researched guide called {slug}", file=sys.stderr)
+                return 1
+            run_id = await clone_for_review(
+                sessions, found[1].run_id, notes, owner=runtime.worker.owner
+            )
+            for problem in await prepare(sessions, runtime.fetcher, run_id, notes):
+                print("  refused ", problem)
+        else:
+            run_id = resume
+            async with sessions.begin() as session:
+                row = await runs.resume_run(session, run_id)
+                if row is None or row.status != "queued":
+                    print("that run is not stopped", file=sys.stderr)
+                    return 1
+                row.status, row.lease_owner = "running", runtime.worker.owner
+                row.lease_expires_at = runs.now() + runs.REVIEW_LEASE
+                row.pickups += 1
+        await runtime.worker.execute(run_id)
+        async with sessions() as session:
+            row = await session.get_one(ResearchRun, run_id)
+            if row.guide_slug is None:
+                print(row.error, file=sys.stderr)
+                return 1
+            found = await get_guide(session, row.guide_slug)
+        assert found is not None
+        guide = Guide.model_validate(found[1].content)
+        bundle = Bundle.from_guide(guide)
+        bundle.review = ReviewRecord(on=notes.on, corrections=notes.corrections)
+        bundle.write(DATA / f"{slug}.json")
+        print(DATA / f"{slug}.json", guide.provenance.summary)
+        return 0
+    finally:
+        await runtime.aclose()
+        await engine.dispose()
+
+
 async def seed() -> int:
     """Publish the curated library. Safe to repeat: unchanged guides are left alone."""
     engine = make_engine(get_settings().database_url)
@@ -147,6 +203,22 @@ async def export(slug: str) -> int:
     path = DATA / f"{guide.provider.slug}.json"
     Bundle.from_guide(guide).write(path)
     print(path)
+    return 0
+
+
+async def probe_guide(name: str) -> int:
+    """Run the endpoint checks for a curated guide from this machine's network."""
+    fetcher = make_fetcher(get_settings(), None)
+    try:
+        bundle = await probe_again(load_library()[name], fetcher)
+    except KeyError:
+        print(f"no curated guide called {name}", file=sys.stderr)
+        return 1
+    finally:
+        await fetcher.aclose()
+    for seen in bundle.observations:
+        print(f"{seen.request}\n  {seen.result}. {seen.meaning}")
+    bundle.write(DATA / f"{name}.json")
     return 0
 
 
@@ -225,6 +297,11 @@ def main() -> None:
     one.add_argument("query")
     out = commands.add_parser("export", help="copy a generated guide into the library folder")
     out.add_argument("slug")
+    edit = commands.add_parser("review", help="apply a review file and rewrite a guide")
+    edit.add_argument("slug")
+    edit.add_argument("--resume", type=uuid.UUID, metavar="RUN", help="continue a stopped review")
+    tries = commands.add_parser("probe", help="repeat a curated guide's endpoint checks")
+    tries.add_argument("guide")
     check = commands.add_parser("verify-library", help="check curated quotes against the live web")
     check.add_argument("--judge", action="store_true", help="also repeat the model's reading")
     check.add_argument("--only", metavar="GUIDE")
@@ -241,6 +318,8 @@ def main() -> None:
         "seed": lambda: seed(),
         "runs": lambda: recent(),
         "research": lambda: research(args.query),
+        "review": lambda: review(args.slug, args.resume),
+        "probe": lambda: probe_guide(args.guide),
         "export": lambda: export(args.slug),
         "verify-library": lambda: verify_library(judge=args.judge, only=args.only),
     }

@@ -118,6 +118,21 @@ def test_an_implied_fact_counts_but_costs_confidence():
     assert "Implied" in next(d for d in result.dimensions if d.key == "review").reason
 
 
+def test_one_minor_unknown_does_not_sink_confidence():
+    known = {k: v for k, v in EASY.items() if k != "upkeep"}
+    result = assess(facts(**known), CLAIMS)
+    assert (result.score_low, result.score_high) == (0, 5)
+    assert result.confidence == "medium"
+    assert result.confidence_reason == "Not established: upkeep."
+
+
+def test_a_wait_given_in_two_stages_may_be_added_up():
+    text = "First feedback takes up to 10 business days. Full review takes up to 10 weeks."
+    staged = {"c1": verified("c1", statement=text, quote=text)}
+    wait = Wait(label="R", basis=WaitBasis.DOCUMENTED, min_days=0, max_days=84, claim_ids=["c1"])
+    assert problems_in(draft([step(kind=StepKind.SUBMIT_REVIEW, wait=wait)]), staged) == []
+
+
 def step(id="p-1", kind=StepKind.REGISTER_APP, **extra):
     return StepDraft(
         **{"id": id, "kind": kind, "title": "Do it", "detail": "Now.", "done_when": "Done", **extra}
@@ -210,6 +225,19 @@ def test_time_comes_from_the_catalogue_and_unknown_waits_stay_open():
     assert timeline.open_ended
     assert timeline.wait_max_days == 0
     assert timeline.resubmit_elapsed_max_days is None
+
+
+def test_an_unknown_wait_does_not_change_what_the_known_one_rests_on():
+    timed = {"c1": verified("c1", statement="Takes 6 weeks.", quote="takes 6 weeks")}
+    known = Wait(label="R", basis=WaitBasis.DOCUMENTED, min_days=42, max_days=42, claim_ids=["c1"])
+    steps = [
+        step("p-1", StepKind.SUBMIT_REVIEW, wait=known),
+        step("p-2", StepKind.SECURITY_ASSESSMENT, wait=Wait(label="Assessor")),
+    ]
+    timeline = build(draft(steps), timed).paths[0].timeline
+    assert timeline.basis == "documented"
+    assert timeline.open_ended
+    assert timeline.unknown_waits == ["Assessor"]
 
 
 def test_a_rejection_costs_one_more_review():

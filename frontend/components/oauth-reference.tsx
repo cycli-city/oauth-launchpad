@@ -3,6 +3,7 @@ import type { Cited, Guide } from "@/lib/schema";
 import { CopyButton } from "./copy-button";
 import { Cite } from "./evidence";
 import { Inline } from "./rich-text";
+import { ScrollArea } from "./scroll-area";
 
 function endpoint(cited: Cited | null): string | null {
   return /https:\/\/[^\s"'`)]+/.exec(cited?.text ?? "")?.[0]?.replace(/[.,;]$/, "") ?? null;
@@ -83,7 +84,8 @@ export function OAuthReference({ guide }: { guide: Guide }) {
       {scopes.length > 0 && (
         <div>
           <h3 className="font-semibold">Scopes</h3>
-          <div className="mt-3 overflow-x-auto">
+          <div className="mt-3">
+            <ScrollArea label="Scopes">
             <table className="w-full min-w-xl text-left">
               <thead className="border-b border-line-strong text-sm text-ink-3">
                 <tr>
@@ -116,6 +118,7 @@ export function OAuthReference({ guide }: { guide: Guide }) {
                 ))}
               </tbody>
             </table>
+            </ScrollArea>
           </div>
         </div>
       )}

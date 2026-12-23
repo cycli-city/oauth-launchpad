@@ -151,7 +151,7 @@ export function Library({
 function Row({ guide }: { guide: GuideCard }) {
   const wait = waiting(guide.timeline);
   return (
-    <li className="relative grid gap-x-8 gap-y-3 px-5 py-4 transition-colors hover:bg-sunk md:grid-cols-[minmax(0,1fr)_22rem]">
+    <li className="relative grid gap-x-8 gap-y-3 px-5 py-4 transition-colors hover:bg-sunk md:grid-cols-[minmax(0,1fr)_24rem]">
       <div className="min-w-0">
         <div className="flex flex-wrap items-baseline gap-x-3">
           <h3 className="font-semibold">
@@ -168,7 +168,7 @@ function Row({ guide }: { guide: GuideCard }) {
       </div>
       <div className="self-center">
         <PathStrip timeline={guide.timeline} />
-        <dl className="mt-2.5 grid grid-cols-3 gap-3 text-sm">
+        <dl className="mt-2.5 grid grid-cols-[4.5rem_1fr_1fr] gap-4 text-sm">
           <div>
             <dt className="text-xs text-ink-3">Difficulty</dt>
             <dd className="tabular-nums" title={bandLabel(guide.assessment)}>

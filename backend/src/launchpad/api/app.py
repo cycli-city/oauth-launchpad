@@ -17,6 +17,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import PlainTextResponse, StreamingResponse
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..agents.research import looks_like_site
@@ -337,6 +338,30 @@ def _routes(app: FastAPI) -> None:
             raise Problem(404, "run_not_found", "There is no research run with this id.")
         await session.commit()
         return _run_view(run)
+
+    @app.post("/api/runs/{run_id}/resume")
+    async def resume(run_id: uuid.UUID, request: Request, session: Session) -> dict[str, Any]:
+        """Continue a stopped run from its last finished stage."""
+        settings: Settings = request.app.state.settings
+        runtime: Runtime = request.app.state.runtime
+        if runtime.gateway is None:
+            raise Problem(503, "live_research_off", runtime.reason or "Live research is off.")
+        run = await find_run(session, run_id)
+        if run.status not in runs.RESUMABLE:
+            raise Problem(
+                409, "not_resumable", "This run is not stopped, so there is nothing to continue."
+            )
+        _, today, active = await runs.usage_counts(session, _client_hash(request, settings))
+        # It was already counted against its owner's hourly limit when it was first started.
+        _enforce_limits(settings, 0, today, active)
+        try:
+            await runs.resume_run(session, run_id)
+            await session.commit()
+        except IntegrityError as exc:
+            raise Problem(
+                409, "already_running", "Someone else is researching this app right now."
+            ) from exc
+        return _run_view(await find_run(session, run_id))
 
     @app.get("/api/runs/{run_id}/events")
     async def events(

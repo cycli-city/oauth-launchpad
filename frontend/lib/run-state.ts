@@ -209,9 +209,17 @@ function apply(view: RunView, event: RunEvent) {
       });
       return;
     }
-    case "run.resumed":
+    case "run.resumed": {
+      const kept = new Set(z.array(z.string()).catch([]).parse(data.kept));
+      view.nodes = view.nodes.map((n) =>
+        kept.has(n.key)
+          ? n
+          : { ...n, status: "pending", startedAt: null, finishedAt: null, note: null },
+      );
+      view.finished = null;
       add({ ...base, kind: "note", text: "Picked up again after an interruption" });
       return;
+    }
     case "run.finished":
       view.finished = payload.finished.parse(data);
       return;

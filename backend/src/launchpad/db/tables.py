@@ -68,7 +68,9 @@ class Provider(Base):
     __tablename__ = "providers"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    domain: Mapped[str] = mapped_column(String(253), unique=True)
+    # A product, not a company: Gmail and Google Calendar are two providers on one domain.
+    slug: Mapped[str] = mapped_column(String(80), unique=True)
+    domain: Mapped[str] = mapped_column(String(253), index=True)
     name: Mapped[str] = mapped_column(String(120))
     category: Mapped[str] = mapped_column(String(40))
     aliases: Mapped[list[Any]] = mapped_column(server_default=text("'[]'::jsonb"))

@@ -23,6 +23,7 @@ from .tables import (
     ACTIVE_STATUSES,
     EvidenceClaim,
     NodeExecution,
+    NodeStatus,
     ResearchEvent,
     ResearchRun,
     RunStatus,
@@ -31,6 +32,8 @@ from .tables import (
 
 # A run that keeps killing its worker must not be handed out for ever.
 MAX_PICKUPS = 3
+# Long enough for a reviewer's added pages to be fetched before the worker takes over.
+REVIEW_LEASE = timedelta(minutes=5)
 
 
 def now() -> datetime:
@@ -177,6 +180,35 @@ async def request_cancel(session: AsyncSession, run_id: uuid.UUID) -> ResearchRu
     if run.status == RunStatus.QUEUED:
         run.status = RunStatus.CANCELLED
         run.finished_at = now()
+    return run
+
+
+RESUMABLE = (RunStatus.FAILED, RunStatus.CANCELLED)
+
+
+async def resume_run(session: AsyncSession, run_id: uuid.UUID) -> ResearchRun | None:
+    """Queue a stopped run again. Finished stages keep their results; the rest are done over.
+
+    A verification stage that ended with unread claims counts as unfinished: it picks up the claims
+    it missed and leaves the others alone.
+    """
+    run = await session.get(ResearchRun, run_id, with_for_update=True)
+    if run is None or run.status not in RESUMABLE:
+        return run
+    for node in await get_nodes(session, run_id):
+        unread = node.node == "verify" and (node.output or {}).get("unread", 0) > 0
+        if node.status != NodeStatus.SUCCEEDED or unread:
+            await session.delete(node)
+    run.status = RunStatus.QUEUED
+    run.pickups = 1
+    run.cancel_requested = False
+    run.error = None
+    # The clock starts again: the time it lay stopped was not spent on research.
+    run.started_at = None
+    run.finished_at = None
+    run.lease_owner = None
+    run.lease_expires_at = None
+    await session.flush()
     return run
 
 

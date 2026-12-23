@@ -96,6 +96,7 @@ async def _synthesize(ctx: RunContext) -> NodeResult:
         ctx.gateway,
         run_id=str(ctx.run_id),
         missing_topics=missing,
+        editor_brief=ctx.outputs.get("identify", {}).get("editor_brief", ""),
         failed_nodes=list(ctx.failed),
     )
     async with ctx.sessions.begin() as session:
@@ -130,7 +131,8 @@ PIPELINE: tuple[Node[RunContext], ...] = (
         "Try the endpoints",
         _probe,
         needs=("identify",),
-        after=("docs",),
+        # `discover` as well: on a resumed run `docs` may be done before `discover` starts.
+        after=("discover", "docs"),
         timeout=120,
     ),
     Node(

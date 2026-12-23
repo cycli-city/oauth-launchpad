@@ -1,4 +1,4 @@
-"""Curated guides on disk: the research, a person's review of it, and nothing that is computed.
+"""Curated guides on disk: the research, an editor's review of it, and nothing that is computed.
 
 Scores, times and actors are left out on purpose. They are worked out on load, so a change to the
 scoring rules reaches every guide and no file can carry a stale or hand-tuned number.

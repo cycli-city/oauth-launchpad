@@ -20,14 +20,17 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { z } from "zod";
 
 import { api, ApiError } from "@/lib/api";
 import { clock, host, STATUS } from "@/lib/format";
 import type { Entry, NodeView, RunView as View } from "@/lib/run-state";
-import { type NodeStatus, type RunDetail, runList } from "@/lib/schema";
+import type { NodeStatus, RunDetail } from "@/lib/schema";
 import { useRun } from "@/lib/use-run";
 
 import { StatusDot } from "./evidence";
+
+const resumed = z.object({ id: z.string() });
 
 const TITLES: Record<RunDetail["status"], string> = {
   queued: "Waiting to start",
@@ -61,7 +64,7 @@ export function RunView({ initial }: { initial: RunDetail }) {
   const started = run.started_at ? Date.parse(run.started_at) : null;
   const end = run.finished_at ? Date.parse(run.finished_at) : now;
   const cancel = useMutation({
-    mutationFn: () => api(`/api/runs/${run.id}/cancel`, runList.partial(), { method: "POST" }),
+    mutationFn: () => api(`/api/runs/${run.id}/cancel`, resumed, { method: "POST" }),
   });
   const others = view.provider?.alternatives ?? [];
 
@@ -118,6 +121,11 @@ export function RunView({ initial }: { initial: RunDetail }) {
 }
 
 function Outcome({ run, name }: { run: RunDetail; name: string }) {
+  const resume = useMutation({
+    mutationFn: () => api(`/api/runs/${run.id}/resume`, resumed, { method: "POST" }),
+    // The event stream of a stopped run is closed, so start the page over.
+    onSuccess: () => window.location.reload(),
+  });
   if (run.guide_slug) {
     return (
       <div className="panel mt-6 flex flex-wrap items-center justify-between gap-4 border-ink p-5">
@@ -143,12 +151,27 @@ function Outcome({ run, name }: { run: RunDetail; name: string }) {
       </p>
       <p className="mt-1 text-ink-2">
         {run.status === "failed"
-          ? "Nothing was published, because a guide without evidence would mislead you. Entering the app's website instead of its name often helps."
+          ? "Nothing was published. Finished stages are kept, so continuing does not start over. If the app was not recognised, enter its website instead of its name."
           : "No guide was published."}
       </p>
-      <Link href="/" className="btn mt-4">
-        Look up another app
-      </Link>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button
+          type="button"
+          className="btn btn-main"
+          disabled={resume.isPending || resume.isSuccess}
+          onClick={() => resume.mutate()}
+        >
+          {resume.isPending || resume.isSuccess ? "Continuing" : "Continue from where it stopped"}
+        </button>
+        <Link href="/" className="btn">
+          Look up another app
+        </Link>
+      </div>
+      {resume.error && (
+        <p role="alert" className="mt-3 text-sm text-bad">
+          {resume.error instanceof ApiError ? resume.error.message : "Couldn't continue. Try again."}
+        </p>
+      )}
     </div>
   );
 }

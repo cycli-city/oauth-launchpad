@@ -12,7 +12,7 @@ from pydantic import BaseModel
 from ..domain.assemble import summarize
 from ..domain.evidence import Claim, ClaimStatus, Source, SourceKind, Topic
 from ..domain.quotes import normalize
-from ..domain.verification import Verdict, apply_verdict, finalize
+from ..domain.verification import Verdict, apply_verdict, finalize, narrow
 from ..llm.gateway import ModelError, ModelGateway, Usage
 from . import prompts
 from .workspace import Workspace
@@ -22,6 +22,9 @@ log = structlog.get_logger(__name__)
 BATCH = 10
 PARALLEL = 4
 CONTEXT_CHARS = 700
+
+READING = "independent_reading"
+_UNREAD = "the independent check could not run"
 
 # What a developer needs answered before they can plan. Unanswered ones become open questions.
 KEY_TOPICS: dict[Topic, str] = {
@@ -40,6 +43,10 @@ class ClaimVerdict(BaseModel):
     claim_id: str
     verdict: Verdict
     reason: str
+    # For `partial` only: the statement the text does support, and the words that carry whatever
+    # the original left out. Empty otherwise.
+    exact_statement: str
+    exact_quote: str
 
 
 class Verdicts(BaseModel):
@@ -98,7 +105,7 @@ async def judge(
                 )
             except ModelError as exc:
                 log.warning("verify.batch_failed", error=str(exc))
-                failures.update({c.id: "the independent check could not run" for c in batch})
+                failures.update({c.id: _UNREAD for c in batch})
                 return
         usage.add(used)
         asked = {c.id for c in batch}
@@ -114,23 +121,46 @@ async def judge(
     return verdicts, failures, usage
 
 
+def settle(
+    claim: Claim,
+    verdicts: dict[str, ClaimVerdict],
+    failures: dict[str, str],
+    sources: dict[str, Source],
+    texts: dict[str, str],
+) -> Claim:
+    """Fold one verdict into its claim."""
+    found = verdicts.get(claim.id)
+    if found is None:
+        return apply_verdict(claim, None, failures.get(claim.id, ""), sources)
+    if found.verdict is Verdict.PARTIAL:
+        exact = narrow(claim, found.exact_statement, found.exact_quote, found.reason, texts)
+        if exact is not None:
+            return exact
+    return apply_verdict(claim, found.verdict, found.reason, sources)
+
+
 async def verify(ws: Workspace, gateway: ModelGateway) -> tuple[dict[str, Any], Usage]:
     usable = [c for c in ws.claims.values() if c.usable]
     probes = {i for i, s in ws.sources.items() if s.kind is SourceKind.PROBE}
-    readable = [c for c in usable if not {x.source_id for x in c.citations} <= probes]
+    # After an interruption only the claims nobody has read yet are read, not all of them again.
+    settled = {
+        c.id for c in usable if any(k.gate == READING and k.detail != _UNREAD for k in c.checks)
+    }
+    usable = [
+        c.model_copy(update={"checks": [k for k in c.checks if k.detail != _UNREAD]})
+        for c in usable
+    ]
+    readable = [
+        c
+        for c in usable
+        if c.id not in settled and not {x.source_id for x in c.citations} <= probes
+    ]
     verdicts, failures, usage = await judge(readable, ws.sources, ws.texts, gateway)
 
-    judged: list[Claim] = []
-    for claim in usable:
-        found = verdicts.get(claim.id)
-        judged.append(
-            apply_verdict(
-                claim,
-                found.verdict if found else None,
-                found.reason if found else failures.get(claim.id, ""),
-                ws.sources,
-            )
-        )
+    judged = [
+        c if c.id in settled else settle(c, verdicts, failures, ws.sources, ws.texts)
+        for c in usable
+    ]
     final = finalize(judged, ws.sources)
     await ws.replace_claims(final)
     for claim in final:

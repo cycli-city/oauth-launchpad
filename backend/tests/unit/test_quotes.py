@@ -1,7 +1,7 @@
 import pytest
 
 from launchpad.domain.evidence import QuoteMatch
-from launchpad.domain.quotes import durations_in, locate, numbers_in
+from launchpad.domain.quotes import days_stated, durations_in, locate, numbers_in
 
 PAGE = """# Verification
 
@@ -62,6 +62,11 @@ def test_absent_quotes_are_not_found(quote):
 )
 def test_durations(text, expected):
     assert durations_in(text) == expected
+
+
+def test_business_days_count_as_the_calendar_days_they_span():
+    assert days_stated("up to 10 business days") == {10.0, 14.0}
+    assert days_stated("in 2 weeks") == {14.0}
 
 
 def test_numbers_read_words_and_separators():
