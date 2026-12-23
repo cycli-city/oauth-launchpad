@@ -5,6 +5,8 @@ const DATABASE =
   "postgresql://launchpad:launchpad@localhost:5432/launchpad_e2e";
 const API = "http://127.0.0.1:8010";
 const WEB = "http://127.0.0.1:3010";
+/** Set to test a deployed site instead of starting one here. */
+const DEPLOYED = process.env.E2E_BASE_URL;
 
 /**
  * Real browser, real API, real Postgres, curated library. Live research is off, so a test run
@@ -16,12 +18,14 @@ export default defineConfig({
   reporter: "list",
   timeout: 30_000,
   // Reduced motion: a colour caught halfway through a transition is not what a reader sees.
-  use: { baseURL: WEB, trace: "retain-on-failure", contextOptions: { reducedMotion: "reduce" } },
+  use: { baseURL: DEPLOYED ?? WEB, trace: "retain-on-failure", contextOptions: { reducedMotion: "reduce" } },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"] } },
     { name: "phone", use: { ...devices["Pixel 7"] } },
   ],
-  webServer: [
+  webServer: DEPLOYED
+    ? undefined
+    : [
     {
       command:
         "uv run alembic upgrade head && uv run launchpad seed && uv run launchpad serve --port 8010",

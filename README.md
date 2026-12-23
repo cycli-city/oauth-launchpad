@@ -4,7 +4,8 @@ Look up an app and see what it takes to launch an OAuth integration with it: the
 wait for approval, what usually goes wrong, and what an agent can do for you. If there is no guide
 yet, agents research the app while you watch and give you a link to share.
 
-**Live demo:** _add the deployed URL here_
+**Live demo:** https://oauth-launchpad-t4o3.onrender.com (free hosting, so the first visit after a
+quiet spell can take a minute or two to wake up)
 
 ## The problem
 
@@ -107,6 +108,8 @@ The API runs on any host that takes a Dockerfile. The website runs on Vercel.
    `API_URL` (the Render address) and `SITE_URL` (the Vercel address).
 3. Look up an app that is not in the library to check live research.
 
+The demo above runs both parts on Render, with `frontend/Dockerfile` as a second web service.
+
 `render.yaml` asks for Render's paid `starter` plan. `free` also works, but it sleeps when idle, so
 the first visitor after a quiet spell can see an error for up to a minute. `TRUSTED_PROXY_HOPS` is 2
 for Vercel in front of Render. If one person's runs use up everyone's hourly limit, that number is
@@ -120,6 +123,7 @@ The website passes `/api` through to the API, so the browser never sees the API'
 make test    # needs a launchpad_test database
 make lint
 make e2e     # needs a launchpad_e2e database; starts everything itself
+E2E_BASE_URL=https://your-site make e2e    # or test a deployed site
 ```
 
 168 backend tests: the evidence gates, scoring, SSRF guard and graph as units, then the pipeline,

@@ -67,12 +67,15 @@ test("filters narrow the library and can be cleared", async ({ page }) => {
   await expect(rows).toHaveCount(all);
 });
 
-test("an unknown app is explained when live research is off", async ({ page }) => {
+test("an unknown app is explained when live research is off", async ({ page, request }) => {
+  const meta = (await (await request.get("/api/meta")).json()) as { live_research: boolean };
+  // On a deployed site with a key, pressing the button would start a real, paid run.
+  test.skip(meta.live_research, "live research is on here");
   await page.goto("/");
   await page.getByLabel("App name or website").fill("Webflow");
-  await expect(page.locator("#app-hint")).toContainText("Live research is turned off");
+  await expect(page.locator("#app-hint")).toContainText(/Live research (is turned off|needs)/);
   await page.getByRole("button", { name: "Get the guide" }).click();
-  await expect(page.locator("#app-hint")).toContainText("Live research is turned off");
+  await expect(page.locator("#app-hint")).toContainText(/Live research (is turned off|needs)/);
   await expect(page).toHaveURL(/\/$/);
 });
 
