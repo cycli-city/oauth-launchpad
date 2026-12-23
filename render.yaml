@@ -1,0 +1,24 @@
+# Render blueprint for the API and its database. The frontend deploys to Vercel; see README.
+databases:
+  - name: launchpad-db
+    plan: free
+    postgresMajorVersion: "16"
+
+services:
+  - type: web
+    name: oauth-launchpad-api
+    runtime: docker
+    rootDir: backend
+    plan: starter
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase: { name: launchpad-db, property: connectionString }
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: RATE_LIMIT_SALT
+        generateValue: true
+      - key: TRUSTED_PROXY_HOPS
+        value: "2"
+      - key: RUNS_PER_DAY_TOTAL
+        value: "30"

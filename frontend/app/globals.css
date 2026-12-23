@@ -1,0 +1,176 @@
+@import "tailwindcss";
+
+/*
+ * Colour carries one meaning each and appears nowhere else:
+ *   agent  = work an agent can do     you = work only a person can do
+ *   wait   = time in the provider's hands
+ *   ok / seen / soft / bad = how far a claim can be trusted
+ */
+:root {
+  color-scheme: light dark;
+  --paper: #fbfbfa;
+  --panel: #ffffff;
+  --sunk: #f3f3f1;
+  --line: #e4e3df;
+  --line-strong: #cbc9c2;
+  --ink: #17181a;
+  --ink-2: #55575c;
+  --ink-3: #6f7177;
+  --agent: #0b7a75;
+  --agent-soft: #dff1ef;
+  --you: #2f4bb8;
+  --you-soft: #e5eafb;
+  --wait: #a85a00;
+  --wait-soft: #fbead2;
+  --ok: #1d7a3e;
+  --seen: #1768a6;
+  --soft: #8a5b00;
+  --bad: #b3261e;
+  --bad-soft: #fbe6e4;
+  --focus: #2f4bb8;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #101113;
+    --panel: #17181b;
+    --sunk: #1e2023;
+    --line: #2a2c30;
+    --line-strong: #43464d;
+    --ink: #eeeeec;
+    --ink-2: #b1b3b8;
+    --ink-3: #94969d;
+    --agent: #56c4bd;
+    --agent-soft: #12302e;
+    --you: #9db0ff;
+    --you-soft: #1f2747;
+    --wait: #f0ad55;
+    --wait-soft: #38270f;
+    --ok: #6cc98a;
+    --seen: #74b6ea;
+    --soft: #e0b35a;
+    --bad: #f2938c;
+    --bad-soft: #3c1a18;
+    --focus: #9db0ff;
+  }
+}
+
+@theme inline {
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --color-paper: var(--paper);
+  --color-panel: var(--panel);
+  --color-sunk: var(--sunk);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-agent: var(--agent);
+  --color-agent-soft: var(--agent-soft);
+  --color-you: var(--you);
+  --color-you-soft: var(--you-soft);
+  --color-wait: var(--wait);
+  --color-wait-soft: var(--wait-soft);
+  --color-ok: var(--ok);
+  --color-seen: var(--seen);
+  --color-soft: var(--soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+}
+
+@layer base {
+  html {
+    scroll-padding-top: 5rem;
+  }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-size: 0.9375rem;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+    letter-spacing: -0.015em;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+  button,
+  [role="button"],
+  select,
+  summary {
+    cursor: pointer;
+  }
+  summary::marker {
+    color: var(--ink-3);
+    font-size: 0.75em;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+}
+
+@layer components {
+  .page {
+    @apply mx-auto w-full max-w-6xl px-5 sm:px-8;
+  }
+  .panel {
+    @apply rounded-lg border border-line bg-panel;
+  }
+  .btn {
+    @apply inline-flex h-9 items-center justify-center gap-2 rounded-md border border-line-strong bg-panel px-3 text-sm font-medium whitespace-nowrap transition-colors hover:bg-sunk disabled:opacity-60;
+  }
+  .btn-main {
+    @apply border-ink bg-ink text-paper hover:bg-ink-2;
+  }
+  .link {
+    @apply underline decoration-line-strong underline-offset-3 transition-colors hover:decoration-ink;
+  }
+  /* Waiting is drawn hatched so it reads as "not work" without relying on colour. */
+  .hatch {
+    background: repeating-linear-gradient(
+      -45deg,
+      var(--wait) 0 2px,
+      var(--wait-soft) 2px 6px
+    );
+  }
+  .hatch-open {
+    border: 1px dashed var(--wait);
+    border-left: 0;
+    background: transparent;
+  }
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+.arrive {
+  animation: arrive 180ms ease-out;
+}
+@keyframes pulse-dot {
+  50% {
+    opacity: 0.35;
+  }
+}
+.pulse-dot {
+  animation: pulse-dot 1.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
