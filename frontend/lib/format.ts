@@ -139,3 +139,15 @@ export function host(url: string): string {
     return url;
   }
 }
+
+/** A quote without its page's Markdown. The words are untouched; only the markup goes. */
+export function plainQuote(quote: string): string {
+  return quote
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/\*\*|__|`/g, "")
+    // A bullet follows the end of a sentence. Anywhere else, "4800 * n" is a formula.
+    .replace(/(^|[.:;!?]\s+)(?:[*-]|#{1,6}|>)\s+(?=\S)/g, "$1")
+    .replace(/\s*\|\s*/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}

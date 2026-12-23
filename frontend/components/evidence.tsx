@@ -4,7 +4,7 @@ import * as Popover from "@radix-ui/react-popover";
 import { ExternalLink } from "lucide-react";
 import { createContext, type ReactNode, useContext, useMemo } from "react";
 
-import { host, STATUS } from "@/lib/format";
+import { host, plainQuote, STATUS } from "@/lib/format";
 import type { Claim, ClaimStatus, Source } from "@/lib/schema";
 
 interface Evidence {
@@ -103,7 +103,7 @@ export function Quotes({ claim, sources }: { claim: Claim; sources: Map<string, 
     return (
       <div key={index} className="mt-2">
         <blockquote className="border-l-2 border-line-strong pl-3 text-sm break-words text-ink-2">
-          {citation.quote}
+          {plainQuote(citation.quote)}
         </blockquote>
         {source && (
           <p className="mt-1 pl-3">

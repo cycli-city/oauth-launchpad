@@ -23,6 +23,7 @@ from .db.tables import ResearchRun
 from .domain.assemble import GuideProblem
 from .domain.guide import Guide
 from .library.bundle import DATA, Bundle, ReviewRecord, load_library
+from .library.recorded import RECORDED, load_recorded, record, replay
 from .library.review import clone_for_review, load_review, prepare
 from .library.verify import Recheck, probe_again, recheck, rejudge, report
 from .logs import configure_logging
@@ -183,9 +184,29 @@ async def seed() -> int:
                 continue
             async with sessions.begin() as session:
                 print("published", await publish(session, guide))
+        for recorded in load_recorded():
+            async with sessions.begin() as session:
+                if await replay(session, recorded):
+                    print("replayed", recorded.query)
     finally:
         await engine.dispose()
     return 1 if failed else 0
+
+
+async def record_run(run_id: uuid.UUID) -> int:
+    """Save a finished run to the library folder, to be shown where live research is off."""
+    engine = make_engine(get_settings().database_url)
+    try:
+        async with make_sessions(engine)() as session:
+            recorded = await record(session, run_id)
+    finally:
+        await engine.dispose()
+    RECORDED.mkdir(exist_ok=True)
+    path = RECORDED / f"{recorded.guide.provider.slug}.json"
+    body = recorded.model_dump(mode="json")
+    path.write_text(json.dumps(body, indent=1, ensure_ascii=False) + "\n")
+    print(path)
+    return 0
 
 
 async def export(slug: str) -> int:
@@ -295,6 +316,8 @@ def main() -> None:
     commands.add_parser("runs", help="list recent research runs")
     one = commands.add_parser("research", help="research an app and print progress")
     one.add_argument("query")
+    keep = commands.add_parser("record", help="save a finished run, to show without a model")
+    keep.add_argument("run", type=uuid.UUID)
     out = commands.add_parser("export", help="copy a generated guide into the library folder")
     out.add_argument("slug")
     edit = commands.add_parser("review", help="apply a review file and rewrite a guide")
@@ -320,6 +343,7 @@ def main() -> None:
         "research": lambda: research(args.query),
         "review": lambda: review(args.slug, args.resume),
         "probe": lambda: probe_guide(args.guide),
+        "record": lambda: record_run(args.run),
         "export": lambda: export(args.slug),
         "verify-library": lambda: verify_library(judge=args.judge, only=args.only),
     }

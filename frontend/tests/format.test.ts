@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { days, effort, minutes, scoreLabel, span, waiting } from "@/lib/format";
+import { days, effort, minutes, plainQuote, scoreLabel, span, waiting } from "@/lib/format";
 import type { Timeline } from "@/lib/schema";
 
 const timeline: Timeline = {
@@ -63,6 +63,14 @@ describe("waiting", () => {
     });
     expect(wait.note).toContain("not promised by the provider");
   });
+});
+
+it("shows a quote's words without its page's markup", () => {
+  const quote = "Has a **verified email**. * See [scopes](/x#y) and `read_only`. | Yes |";
+  expect(plainQuote(quote)).toBe("Has a verified email. See scopes and read_only. Yes");
+  for (const exact of ["Use tasks:read, not *:history.", "4800 * Number of Impressions - 1"]) {
+    expect(plainQuote(exact)).toBe(exact);
+  }
 });
 
 it("shows an uncertain score as a range", () => {

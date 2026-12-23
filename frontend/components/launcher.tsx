@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowRight, Loader2 } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useDeferredValue, useMemo, useRef, useState } from "react";
 
@@ -59,6 +60,8 @@ export function Launcher({
     }
   }
 
+  const example = runs.find((r) => r.status === "succeeded");
+
   let hint: string | null = null;
   if (name.length >= 2 && matched.length === 0) {
     hint = live.on
@@ -115,6 +118,15 @@ export function Launcher({
           >
             {error ?? hint}
           </p>
+          {!live.on && example && (
+            <p className="text-sm text-ink-2">
+              Live research is off on this site, because every run costs money.{" "}
+              <Link href={`/runs/${example.id}`} className="link">
+                Step through a real run on {example.profile?.name ?? example.query}
+              </Link>{" "}
+              to see how a guide is made.
+            </p>
+          )}
         </form>
       </section>
       <Library

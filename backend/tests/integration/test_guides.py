@@ -2,11 +2,14 @@ import json
 
 import pytest
 from fakes import acme_fetcher
+from sqlalchemy import text
 from test_pipeline import execute, queue
 
+from launchpad.db import runs
 from launchpad.db.guides import get_guide, publish
 from launchpad.domain.guide import Origin
 from launchpad.library.bundle import DATA, Bundle, load_library
+from launchpad.library.recorded import RecordedRun, load_recorded, record, replay
 from launchpad.library.verify import probe_again
 
 
@@ -63,10 +66,10 @@ async def test_products_on_one_domain_are_separate_providers(sessions, worker, g
 
 def test_a_bundle_holds_nothing_that_is_computed():
     for path in DATA.glob("*.json"):
-        text = path.read_text()
+        body = path.read_text()
         for computed in ('"score_low"', '"timeline"', '"effort"', '"actor"'):
-            assert computed not in text, f"{path.name} stores {computed}"
-        assert Bundle.model_validate(json.loads(text)).review is not None
+            assert computed not in body, f"{path.name} stores {computed}"
+        assert Bundle.model_validate(json.loads(body)).review is not None
 
 
 @pytest.mark.parametrize("name", sorted(load_library()))
@@ -91,3 +94,31 @@ async def test_probing_again_replaces_observations_and_leaves_the_text_alone(
     assert again.claims == bundle.claims
     assert again.draft == bundle.draft
     again.to_guide()
+
+
+async def test_a_recorded_run_plays_back_exactly_as_it_happened(sessions, worker, gateway):
+    run, events, guide = await execute(sessions, worker, await queue(sessions))
+    async with sessions() as session:
+        saved = RecordedRun.model_validate_json((await record(session, run.id)).model_dump_json())
+        await session.execute(text("truncate research_runs, guides, providers cascade"))
+        await session.commit()
+    for expected in (True, False):
+        async with sessions.begin() as session:
+            assert await replay(session, saved) is expected
+    async with sessions() as session:
+        played = await runs.events_after(session, run.id, 0)
+        assert [(e.seq, e.type, e.data) for e in played] == [
+            (e.seq, e.type, e.data) for e in events
+        ]
+        row, version = await get_guide(session, "acme")
+        assert (row.origin, version.version, version.run_id) == ("generated", 1, run.id)
+        assert version.content["verdict"] == guide.verdict
+
+
+@pytest.mark.parametrize("saved", load_recorded(), ids=lambda r: r.query)
+def test_recordings_in_the_library_are_real_and_complete(saved):
+    assert saved.events[0].type == "run.started"
+    assert saved.events[-1].type == "run.finished"
+    assert saved.guide.provenance.origin is Origin.GENERATED
+    assert saved.guide.provenance.run_id == str(saved.id)
+    assert {c.id for c in saved.guide.claims} == {c.id for c in saved.claims}

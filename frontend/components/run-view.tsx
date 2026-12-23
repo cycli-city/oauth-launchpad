@@ -23,7 +23,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 
 import { api, ApiError } from "@/lib/api";
-import { clock, host, STATUS } from "@/lib/format";
+import { clock, host, plainQuote, STATUS } from "@/lib/format";
 import type { Entry, NodeView, RunView as View } from "@/lib/run-state";
 import type { NodeStatus, RunDetail } from "@/lib/schema";
 import { useRun } from "@/lib/use-run";
@@ -394,7 +394,7 @@ function Content({ entry, view }: { entry: Entry; view: View }) {
             )}
           </summary>
           <blockquote className="mt-2 border-l-2 border-line-strong pl-3 text-sm text-ink-2">
-            {claim.quote}
+            {plainQuote(claim.quote)}
           </blockquote>
           {source && (
             <p className="mt-1 pl-3 text-sm text-ink-3">
@@ -404,7 +404,7 @@ function Content({ entry, view }: { entry: Entry; view: View }) {
             </p>
           )}
           {claim.reason && (
-            <p className="mt-2 text-sm text-ink-2">Second reading: {claim.reason}</p>
+            <p className="mt-2 text-sm text-ink-2">Second reading: {claim.reason.replace(/^supported: /, "")}</p>
           )}
         </details>
       );

@@ -1,16 +1,25 @@
 # OAuth Launchpad
 
+[![CI](https://github.com/cycli-city/oauth-launchpad/actions/workflows/ci.yml/badge.svg)](https://github.com/cycli-city/oauth-launchpad/actions/workflows/ci.yml)
+
 Look up an app and see what it takes to launch an OAuth integration with it: the setup steps, the
 wait for approval, what usually goes wrong, and what an agent can do for you. If there is no guide
 yet, agents research the app while you watch and give you a link to share.
 
-**Live demo:** https://oauth-launchpad-t4o3.onrender.com (free hosting, so the first visit after a
-quiet spell can take a minute or two to wake up)
+**[Live demo](https://oauth-launchpad-t4o3.onrender.com)** · [Architecture](docs/architecture.md) ·
+[Decisions](docs/decisions.md) · [Verification report](docs/verification-report.md)
+
+The demo runs on free hosting, so the first visit can take a minute or two to wake it. Live research
+is switched off there because each run costs money. Step through a
+[recorded run](https://oauth-launchpad-t4o3.onrender.com/runs/82b5bc08-d8f4-4a94-bfbb-d42807d9eff4)
+instead, or [run it yourself](#run-it).
+
+![The guide for Instagram](docs/images/guide.png)
 
 ## The problem
 
 A developer building an AI agent wants users to connect an app. Nothing tells them up front whether
-that takes an afternoon or a quarter. Three things make it hard to find out:
+that takes an afternoon or a quarter, for three reasons:
 
 - **Difficulty depends on what you build, not on the provider.** Sending mail through Gmail needs a
   review. Reading it also needs an outside security assessment every year.
@@ -23,51 +32,55 @@ every statement comes from. Where nobody has published an answer, it says so.
 
 ## What you get
 
-- **A library** of reviewed guides: GitHub, Slack, Gmail and Instagram, picked because they are hard
-  in different ways.
-- **Live research** for any other app, by name or website. It takes about five minutes. You see
-  every search, page and claim as it is saved, including the ones that get refused.
-- **Guides you can work through and share.** Steps with a "done when", who does what, prompts for
-  your coding agent, a permanent link, and a Markdown copy at `/api/guides/<app>.md`.
-- **A queue** of well-known apps that Composio has no shared OAuth app for, which is where a
-  developer has no choice but to go through setup. That is the order we would build out 100 guides.
+- **Reviewed guides** for GitHub, Slack, Gmail and Instagram, picked because they are hard in
+  different ways.
+- **Live research** for any other app, by name or website, in about five minutes. You see every
+  search, page and claim as it is saved, including the ones that get refused.
+- **Guides to work through and share:** steps with a "done when", who does what, prompts for your
+  coding agent, a permanent link, and a Markdown copy at `/api/guides/<app>.md`.
+- **A queue** of well-known apps that Composio has no shared OAuth app for, where a developer has no
+  choice but to go through setup. That is the order to build out 100 guides.
 
 ## How it works
 
-Seven stages, three of them plain code, run as a graph with checkpoints:
-
-```
-identify ─ discover ─┬─ docs ─── probe ─┬─ verify ─ synthesize
-                     └─ approval ───────┘
+```mermaid
+flowchart LR
+  identify --> discover
+  discover --> docs & approval
+  docs --> probe
+  probe & approval --> verify
+  verify --> synthesize
 ```
 
 Agents read. **Code decides what counts.**
 
-- A claim is saved only if its quote is found word for word in the page the agent read.
+- A claim is saved only if its quote is found in the page the agent read.
 - Only the provider's own pages can say what the provider requires.
 - A duration appears only if a source states it.
 - A second model call, which sees nothing but the quote and its surroundings, tries to reject each
   claim.
-- Scores, times and confidence are worked out by fixed rules. No model writes them.
+- Scores, times and confidence follow fixed rules. No model writes them.
 
-More in [docs/architecture.md](docs/architecture.md). The trade-offs are in
-[docs/decisions.md](docs/decisions.md).
+Runs are durable: stages are checkpointed in Postgres, a crashed worker's run is picked up by
+another, and a failed specialist leaves a partial guide that says what is missing.
+
+![The recorded research run on Webflow](docs/images/run.png)
 
 ## Run it
 
-You need Docker, and an [Anthropic API key](https://platform.claude.com/) for live research. Without
-a key the library still works.
+With Docker:
 
 ```bash
-cp .env.example .env    # add ANTHROPIC_API_KEY
+cp .env.example .env    # add ANTHROPIC_API_KEY for live research, or leave it empty
 docker compose up --build
 ```
 
 Open http://localhost:3000.
 
-### Without Docker
+<details>
+<summary>Without Docker</summary>
 
-Python 3.12 with [uv](https://docs.astral.sh/uv/), Node 22 and Postgres 16.
+You need Python 3.12 with [uv](https://docs.astral.sh/uv/), Node 22 and Postgres 16.
 
 ```bash
 createuser launchpad --pwprompt --createdb    # password: launchpad
@@ -77,78 +90,58 @@ make dev-api    # http://localhost:8000
 make dev-web    # http://localhost:3000, in a second terminal
 ```
 
-No API key, but signed in to Claude Code? Put `LAUNCHPAD_GATEWAY=claude_code` in `backend/.env`.
-Each run then counts against your Claude plan. This is for local use only.
+</details>
 
-### From a terminal
+**No API key?** If you are signed in to Claude Code, run without Docker and put
+`LAUNCHPAD_GATEWAY=claude_code` in `backend/.env`. Runs then count against your Claude plan. This is
+for local use only.
 
-Run these in `backend/` with `uv run`.
+Settings are explained in [.env.example](.env.example). From `backend/`, with `uv run`:
 
 | Command | Does |
 |---|---|
-| `launchpad research "Webflow"` | Researches an app and prints progress |
-| `launchpad seed` | Publishes the reviewed library |
-| `launchpad review slack` | Applies a review file to a guide's research and writes it again |
+| `launchpad research "Xero"` | Researches an app and prints progress |
 | `launchpad verify-library` | Fetches every cited page again and looks for every quote |
+| `launchpad review slack` | Applies a review file to a guide's research and writes it again |
 | `launchpad probe github` | Repeats a reviewed guide's endpoint checks from your network |
-| `launchpad worker` | Runs research apart from the API |
+| `launchpad record <run>` | Saves a finished run, to be shown where live research is off |
 
-### Settings
+### Deploy
 
-All in [.env.example](.env.example). The ones that matter in production are `ANTHROPIC_API_KEY`,
-`RATE_LIMIT_SALT`, `TRUSTED_PROXY_HOPS` and the spending limits.
-
-## Deploy
-
-The API runs on any host that takes a Dockerfile. The website runs on Vercel.
-
-1. **API and database, on Render:** New > Blueprint, choose this repository. `render.yaml` sets up
-   both. Enter `ANTHROPIC_API_KEY` when asked.
-2. **Website, on Vercel:** import the repository, set the root directory to `frontend`, and add
-   `API_URL` (the Render address) and `SITE_URL` (the Vercel address).
-3. Look up an app that is not in the library to check live research.
-
-The demo above runs both parts on Render, with `frontend/Dockerfile` as a second web service.
-
-`render.yaml` asks for Render's paid `starter` plan. `free` also works, but it sleeps when idle, so
-the first visitor after a quiet spell can see an error for up to a minute. `TRUSTED_PROXY_HOPS` is 2
-for Vercel in front of Render. If one person's runs use up everyone's hourly limit, that number is
-too low.
-
-The website passes `/api` through to the API, so the browser never sees the API's address or key.
+On Render, choose New > Blueprint and pick this repository. [render.yaml](render.yaml) sets up the
+database, API and website. The website's `API_URL` is the API's public address, so it is filled in
+once the API exists. The website also runs on Vercel, with `frontend` as the root directory and the
+same two settings.
 
 ## Tests
 
 ```bash
-make test    # needs a launchpad_test database
 make lint
+make test    # needs a launchpad_test database
 make e2e     # needs a launchpad_e2e database; starts everything itself
-E2E_BASE_URL=https://your-site make e2e    # or test a deployed site
 ```
 
-168 backend tests: the evidence gates, scoring, SSRF guard and graph as units, then the pipeline,
-queue and API on a real Postgres with a scripted model and a made-up provider. That provider's page
-includes a prompt injection, and one scripted agent falls for it, to show that the tools stop it.
-17 frontend tests and 20 browser tests (desktop and phone, with accessibility checks in light and
-dark). No test calls a model or a provider.
+- **170 backend tests.** The gates, scoring, SSRF guard and graph as units, then the pipeline, queue
+  and API on a real Postgres with a scripted model and a made-up provider. That provider's page
+  contains a prompt injection, and the scripted agent falls for it, to show that the tools stop it.
+- **18 frontend tests and 22 browser tests**, on desktop and phone, with accessibility checks in
+  light and dark.
+
+No test calls a model or a provider.
 
 ## Verification
 
-[docs/verification-report.md](docs/verification-report.md) lists every claim in the library with its
-source and result.
-
-The four guides hold 465 claims. 423 are verified, 24 were observed by calling the provider, 15 are
-reported without an official source, 1 is inferred, and 2 were rejected and are kept only for the
-record. On 23 December 2026 every one of the 498 quotes was still on its page.
-
-A sample worth checking by hand:
+The four reviewed guides hold 465 claims: 423 verified, 24 observed by calling the provider, 15
+reported without an official source, 1 inferred, and 2 rejected and kept only for the record. On 23
+December 2026 every one of the 498 quotes was still on its page. The
+[full report](docs/verification-report.md) lists each claim. A sample worth checking by hand:
 
 | Claim | Official source | Result | Notes |
 |---|---|---|---|
 | New GitHub apps only support expiring tokens from 5 January 2027 | [Registering a GitHub App](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/registering-a-github-app) | Verified | Older tutorials that skip token refresh will break |
 | Any user can install a public GitHub App | [Public or private](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/making-a-github-app-public-or-private) | Verified | The evidence for "no review" |
 | Gmail restricted scopes need a security assessment every 12 months | [Annual recertification](https://support.google.com/cloud/answer/13463816) | Verified | Sending mail does not |
-| Slack's new listing review: up to 10 business days, then up to 10 weeks | [Review guide](https://docs.slack.dev/slack-marketplace/slack-marketplace-review-guide) | Verified | The first draft missed the first stage |
+| Slack reviews a new listing in up to 10 business days, then up to 10 weeks | [Review guide](https://docs.slack.dev/slack-marketplace/slack-marketplace-review-guide) | Verified | The first draft missed the first stage |
 | Slack bars commercial distribution without an agreement | [API terms](https://slack.com/terms-of-service/api) | Verified | Easy to miss: unlisted apps install fine |
 | Meta says to expect an App Review decision within a week | [Submission walkthrough](https://developers.facebook.com/documentation/resp-plat-initiatives/individual-processes/app-review/submission-guide) | Verified | See the next row |
 | One team waited 15 to 20 days for each of three decisions | None: first-hand | Reported | Shown beside Meta's figure, never instead of it |
@@ -171,15 +164,16 @@ A sample worth checking by hand:
 - **Setup was tried only as far as it goes without an account.** The checks open the authorization
   page, token endpoint and app console with an app id that does not exist. No app was registered and
   no review was submitted for this project.
+- **All research so far ran through Claude Code.** The Anthropic API gateway is tested against
+  canned responses and has not made a real run yet.
 - **Hands-on times are our estimates.** They are the same for every provider and have not been
   measured.
 - **The library's review pass was done with an AI assistant**, working from the sources and from the
-  author's own account of Meta's review. No provider or outside expert has checked the guides. Read
-  the linked page before you rely on a rule.
+  author's own account of Meta's review. No provider or outside expert has checked the guides.
 - **A page behind a login cannot be read.** Parts of Meta's and Slack's setup are only visible in
   their consoles.
-- **Guides age.** They carry their research date, and `verify-library` finds quotes that have
-  disappeared, but nothing runs it on a schedule yet.
+- **Guides age.** `verify-library` finds quotes that have disappeared, but nothing runs it on a
+  schedule yet.
 - **The verifier is a model too.** It shares blind spots with the researchers. The code gates do not.
 
 ## Next

@@ -72,11 +72,24 @@ test("an unknown app is explained when live research is off", async ({ page, req
   // On a deployed site with a key, pressing the button would start a real, paid run.
   test.skip(meta.live_research, "live research is on here");
   await page.goto("/");
-  await page.getByLabel("App name or website").fill("Webflow");
+  await page.getByLabel("App name or website").fill("Xero");
   await expect(page.locator("#app-hint")).toContainText(/Live research (is turned off|needs)/);
   await page.getByRole("button", { name: "Get the guide" }).click();
   await expect(page.locator("#app-hint")).toContainText(/Live research (is turned off|needs)/);
   await expect(page).toHaveURL(/\/$/);
+});
+
+test("a recorded run shows how a guide was made", async ({ page }) => {
+  await page.goto("/guides/webflow");
+  await page.getByRole("link", { name: "See how it was researched" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Webflow");
+  await expect(page.getByText(/^Guide ready/)).toBeVisible();
+  // Rebuilt in the browser from the stored event stream.
+  await expect(page.getByText("Claims recorded").locator("..")).toContainText("87");
+  await page.getByRole("button", { name: /Research approval/ }).click();
+  await expect(page.getByRole("heading", { name: "Research approval" })).toBeVisible();
+  await expectNoSidewaysScroll(page);
+  await expectAccessible(page);
 });
 
 test("a wrong address is explained", async ({ page }) => {
