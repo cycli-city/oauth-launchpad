@@ -45,6 +45,11 @@ export function daysSpan(low: number, high: number): string {
   return low === 0 ? `Up to ${days(high)}` : span(days(low), days(high));
 }
 
+/** For a wait's name, which gets its own punctuation after it. Some are written as sentences. */
+export function withoutStop(text: string): string {
+  return text.replace(/[\s.;,]+$/, "");
+}
+
 export function waitSpan(wait: Pick<Wait, "min_days" | "max_days">): string | null {
   if (wait.min_days === null || wait.max_days === null) return null;
   return daysSpan(wait.min_days, wait.max_days);

@@ -1,4 +1,4 @@
-import { daysSpan, effort, waiting } from "@/lib/format";
+import { daysSpan, effort, waiting, withoutStop } from "@/lib/format";
 import type { Timeline } from "@/lib/schema";
 
 /** A focused day, so work and waiting share one axis. */
@@ -70,7 +70,7 @@ export function StripLegend({ timeline }: { timeline: Timeline }) {
       {timeline.open_ended && (
         <li className="flex items-center gap-2">
           <span className="size-3 rounded-[2px] border border-dashed border-wait" aria-hidden />
-          No published time: {timeline.unknown_waits.join(", ")}
+          No published time: {timeline.unknown_waits.map(withoutStop).join("; ")}
         </li>
       )}
       {timeline.basis === "none" && <li>{wait.note}</li>}

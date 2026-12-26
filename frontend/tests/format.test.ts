@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { days, effort, minutes, plainQuote, scoreLabel, span, waiting } from "@/lib/format";
+import { days, effort, minutes, plainQuote, scoreLabel, span, waiting, withoutStop } from "@/lib/format";
 import type { Timeline } from "@/lib/schema";
 
 const timeline: Timeline = {
@@ -39,6 +39,9 @@ describe("durations", () => {
 
 describe("waiting", () => {
   it("never turns an unpublished wait into a number", () => {
+    expect(withoutStop("It can take months.")).toBe("It can take months");
+    expect(withoutStop("Review by Acme (stage 2)")).toBe("Review by Acme (stage 2)");
+
     const wait = waiting({ ...timeline, basis: "unknown", open_ended: true });
     expect(wait.value).toBe("Not published");
   });

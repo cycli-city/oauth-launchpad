@@ -67,7 +67,8 @@ def _step(number: int, step: Step) -> list[str]:
             span = "no published time"
         else:
             span = _days_span(wait.min_days, wait.max_days)
-        lines.append(f"   Wait: {wait.label}, {span}{_refs(wait.claim_ids)}")
+        label = wait.label.rstrip(" .;,")
+        lines.append(f"   Wait: {label}, {span}{_refs(wait.claim_ids)}")
     if step.agent_prompt:
         lines += ["", "   ```text", *(f"   {x}" for x in step.agent_prompt.splitlines()), "   ```"]
     return [*lines, ""]

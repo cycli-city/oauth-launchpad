@@ -15,6 +15,7 @@ import {
   scoreLabel,
   waiting,
   waitSpan,
+  withoutStop,
 } from "@/lib/format";
 import type { Actor, GuidePath, GuideResponse, Step } from "@/lib/schema";
 import { useProgress } from "@/lib/use-progress";
@@ -522,7 +523,7 @@ function StepRow({
             aria-hidden
           />
           <p>
-            <span className="font-medium">Then wait: {step.wait.label}.</span>{" "}
+            <span className="font-medium">Then wait: {withoutStop(step.wait.label)}.</span>{" "}
             {waited
               ? `${waited}${step.wait.basis === "first_hand" ? ", as reported by developers" : ""}.`
               : "The provider publishes no time."}

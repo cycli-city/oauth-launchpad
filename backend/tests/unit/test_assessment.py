@@ -30,6 +30,7 @@ from launchpad.domain.guide import (
     Wait,
     WaitBasis,
 )
+from launchpad.domain.markdown import to_markdown
 
 CLAIMS = {"c1": verified("c1")}
 
@@ -213,12 +214,14 @@ def test_time_comes_from_the_catalogue_and_unknown_waits_stay_open():
         draft(
             [
                 step("p-1"),
-                step("p-2", StepKind.SUBMIT_REVIEW, wait=Wait(label="Review")),
+                step("p-2", StepKind.SUBMIT_REVIEW, wait=Wait(label="It can take months.")),
                 step("p-3", StepKind.ONGOING_COMPLIANCE),
             ]
         ),
         CLAIMS,
     )
+    # A wait written as a sentence must not end up as "months.," in the export.
+    assert "Wait: It can take months, no published time" in to_markdown(guide)
     timeline = guide.paths[0].timeline
     register, submit = STEP_PRICES[StepKind.REGISTER_APP], STEP_PRICES[StepKind.SUBMIT_REVIEW]
     assert timeline.hands_on.low == register.low + submit.low
